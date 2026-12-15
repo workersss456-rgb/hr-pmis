@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>人事專案管理系統</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+  :root { --ink:#1d1d1f; --mute:#6e6e73; --line:#e5e5ea; --bg:#f5f5f7; --card:#fff; --accent:#0a6cff; --warn:#c2410c; --ok:#15803d; --bad:#b91c1c; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; color:var(--ink); background:var(--bg); font-size:14px; }
+  header { background:#111; color:#fff; padding:12px 20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; }
+  header .tag { background:#b45309; padding:3px 8px; border-radius:4px; font-size:12px; }
+  nav { display:flex; gap:4px; background:#fff; border-bottom:1px solid var(--line); padding:0 12px; overflow-x:auto; }
+  nav button { border:0; background:none; padding:12px 14px; cursor:pointer; color:var(--mute); white-space:nowrap; border-bottom:2px solid transparent; font-size:14px; }
+  nav button.on { color:var(--accent); border-bottom-color:var(--accent); font-weight:600; }
+  main { padding:20px; max-width:1100px; margin:0 auto; }
+  section { display:none; } section.on { display:block; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:14px; }
+  h2 { font-size:18px; margin:0 0 4px; } .sub { color:var(--mute); font-size:13px; margin-bottom:12px; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--mute); font-weight:500; font-size:12px; }
+  .pill { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; background:#eef2ff; color:#3730a3; }
+  .pill.warn { background:#fff7ed; color:var(--warn); } .pill.ok { background:#f0fdf4; color:var(--ok); } .pill.bad { background:#fef2f2; color:var(--bad); }
+  button.act { background:var(--accent); color:#fff; border:0; border-radius:6px; padding:6px 10px; cursor:pointer; font-size:13px; margin-right:4px; }
+  button.act.ghost { background:#fff; color:var(--ink); border:1px solid var(--line); }
+  button.act:disabled { background:#c7c7cc; cursor:not-allowed; }
+  input, select { padding:6px 8px; border:1px solid var(--line); border-radius:6px; font-size:13px; margin:2px 4px 2px 0; }
+  .err { color:var(--bad); font-size:13px; margin-top:6px; }
+  .note { background:#fffbeb; border:1px solid #fde68a; padding:10px; border-radius:8px; font-size:13px; margin-bottom:14px; }
+  .log { font-family: ui-monospace, Menlo, monospace; font-size:12px; color:#333; }
+  .hash { color:var(--mute); word-break:break-all; }
+  .toggle { font-size:13px; }
+  .homeGrid { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:14px; }
+  .homeGrid .card { margin-bottom:0; height:340px; overflow:auto; }
+  @media (max-width:760px) { .homeGrid { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<div id="loginBox" style="display:none;min-height:100vh;align-items:center;justify-content:center;flex-direction:column;gap:16px">
+  <h2>人事專案管理系統</h2>
+  <div id="gsi"></div>
+  <div id="loginMsg" class="sub"></div>
+</div>
+<header>
+  <div><strong>人事專案管理系統（HR PMIS）</strong></div>
+  <span class="tag" id="who">連線中…</span>
+</header>
+<nav style="display:none">
+  <button class="on" data-tab="home">首頁</button>
+  <button data-tab="onb">A 入職建檔</button>
+  <button data-tab="comp">B 薪資異動</button>
+  <button data-tab="event">C 在職事件</button>
+  <button data-tab="off">D 離職交接</button>
+  <button data-tab="audit">E 稽核日誌</button>
+</nav>
+<main style="display:none">
+
+<!-- ============ 首頁 ============ -->
+<section id="home" class="on">
+  <div class="homeGrid">
+  <div class="card">
+    <h2 id="homeDate">—</h2>
+    <div class="sub" id="homeSub"></div>
+    <h2 style="font-size:15px;margin-top:14px">生日提醒（未來 14 天）</h2>
+    <div class="sub">只顯示月日，不顯示出生年。</div>
+    <div id="bdayList"></div>
+  </div>
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <h2>證照過期提醒</h2>
+      <select id="certFilter" onchange="renderHome()">
+        <option value="all">全部</option>
+        <option value="1年前">1年前</option>
+        <option value="半年前">半年前</option>
+        <option value="1個月前">1個月前</option>
+        <option value="1週前">1週前</option>
+        <option value="已過期">已過期</option>
+      </select>
+    </div>
+    <div class="sub">到期前 1 年、半年、1 個月、1 週提醒；已過期標紅。</div>
+    <div id="certList"></div>
+  </div>
+  </div>
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+      <h2>待辦事項（未結案）</h2>
+      <div>
+        <select id="todoFilter" onchange="renderTodo()">
+          <option value="all">全部類別</option>
+          <option value="A">A 入職</option>
+          <option value="B">B 薪資</option>
+          <option value="C">C 在職事件</option>
+          <option value="D">D 離職</option>
+        </select>
+      </div>
+    </div>
+    <table><thead><tr><th>類別</th><th>對象（假）</th><th>待辦內容</th><th>狀態</th><th></th></tr></thead>
+    <tbody id="todoBody"></tbody></table>
+  </div>
+</section>
+
+<!-- ============ A 入職 ============ -->
+<section id="onb">
+  <div class="card">
+    <h2>A｜入職建檔與物品點交</h2>
+    <div class="sub">員工自填送出後為「待確認」；人事確認後配發正式編號 [代碼][民國年]-[連號]。</div>
+    <table><thead><tr><th>姓名（假）</th><th>事業體</th><th>到職日</th><th>狀態</th><th>正式編號</th><th>操作</th></tr></thead>
+    <tbody id="onbBody"></tbody></table>
+  </div>
+  <div class="card">
+    <h2>物品簽收單（列印預覽）</h2>
+    <div class="sub">勾選後列印 A4 單頁，雙方簽名歸檔。紀錄編號於結案時配發。</div>
+    <div id="onbSign"></div>
+  </div>
+</section>
+
+<!-- ============ B 薪資 ============ -->
+<section id="comp">
+  <div class="note">薪資資料需輸入二次密碼，由後端以雜湊值驗證，解鎖 15 分鐘。</div>
+  <div class="card" id="compGate">
+    <h2>薪資區鎖定</h2>
+    <input type="password" id="pw" placeholder="二次密碼">
+    <button class="act" onclick="unlockComp()">解鎖</button>
+    <div class="err" id="pwErr"></div>
+  </div>
+  <div class="card" id="compPanel" style="display:none">
+    <h2>B｜薪資與異動草案</h2>
+    <div class="sub">草案 → 列印議定書 → 簽回後人事標記「紙本已簽回」才成為現行有效。</div>
+    <table><thead><tr><th>員工（假）</th><th>事業體</th><th>職等/薪資</th><th>天花板</th><th>狀態</th><th>簽回附件（Drive 檔案 ID）</th><th>操作</th></tr></thead>
+    <tbody id="compBody"></tbody></table>
+  </div>
+</section>
+
+<!-- ============ C 在職事件 ============ -->
+<section id="event">
+  <div class="card">
+    <h2>C｜在職事件與獎懲提報</h2>
+    <div class="sub">禁用主觀詞（如：不符預期、能力不足）；需勾選已排除依法請假、休假日。</div>
+    <div>
+      <select id="evType"><option>嘉獎</option><option>小功</option><option>大功</option><option>申誡</option><option>警告</option><option>小過</option><option>大過</option></select>
+      <input id="evEmp" placeholder="員工（假）" value="測試員-丙">
+      <input id="evFacts" placeholder="具體事實與事證" size="40">
+      <label class="toggle"><input type="checkbox" id="evLeave"> 已排除請假/休假日</label>
+      <button class="act" onclick="submitEvent()">送出提報</button>
+      <div class="err" id="evErr"></div>
+    </div>
+  </div>
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h2>事件列表</h2>
+      <label class="toggle"><input type="checkbox" id="empView" onchange="renderEvents()"> 員工書面預覽（隱藏點數）</label>
+    </div>
+    <table><thead><tr><th>員工</th><th>類型</th><th>事實</th><th>狀態</th><th>點數</th><th>操作</th></tr></thead>
+    <tbody id="evBody"></tbody></table>
+  </div>
+</section>
+
+<!-- ============ D 離職 ============ -->
+<section id="off">
+  <div class="card">
+    <h2>D｜離職交接與結案</h2>
+    <div class="sub">結案前須確認入職簽收的物品已全數回收，且直屬主管已完成交接。</div>
+    <table><thead><tr><th>員工（假）</th><th>離職類型</th><th>生效日</th><th>狀態</th><th>未回收物品</th><th>主管交接</th><th>操作</th></tr></thead>
+    <tbody id="offBody"></tbody></table>
+  </div>
+</section>
+
+<!-- ============ E 稽核 ============ -->
+<section id="audit">
+  <div class="card">
+    <h2>E｜稽核日誌（雜湊鏈）</h2>
+    <div class="sub">每列的雜湊 = SHA-256(前一列雜湊 + 本列內容)。任一歷史列被改動，驗證會失敗。</div>
+    <button class="act" onclick="verifyChain()">驗證整條鏈</button>
+    <span id="verifyMsg" style="margin-left:8px"></span>
+    <table style="margin-top:10px"><thead><tr><th>#</th><th>時間</th><th>操作人</th><th>動作</th><th>雜湊</th></tr></thead>
+    <tbody id="auditBody"></tbody></table>
+  </div>
+</section>
+
+</main>
+
+<script>
+// 部署前必填：Google 用戶端 ID（公開值，可放前端）與 GAS 網頁應用程式的 /exec 網址
+const CLIENT_ID = '1059976419362-ef9jkmljs3sqmhkq2o0659pvuj81jn50.apps.googleusercontent.com';
+const API_URL = 'https://script.google.com/macros/s/AKfycbwU5t28_z_stUQODF_a5HOcNFZhyqq8FP6DQP8Z-YDtjcoN-XBIx2tM8A2SGeXAGa_yyA/exec';
+</script>
+<script>
+// ---------- 與後端溝通 ----------
+const WEEK = ['日','一','二','三','四','五','六'];
+const CAT = {A:'A 入職', B:'B 薪資', C:'C 在職事件', D:'D 離職'};
+const FORBIDDEN_UI = ['不符預期','仍有落差','能力不足','表現不佳'];
+let D = { email:'', role:null, ceilings:{}, secOk:false, onboard:[], comp:null, events:[], offs:[], emp:[], certs:[], audit:[] };
+
+let ID_TOKEN = '';
+function showLogin(msg){
+  document.getElementById('loginBox').style.display='flex';
+  document.querySelector('nav').style.display='none';
+  document.querySelector('main').style.display='none';
+  document.getElementById('loginMsg').textContent = msg || '';
+}
+function hideLogin(){
+  document.getElementById('loginBox').style.display='none';
+  document.querySelector('nav').style.display='';
+  document.querySelector('main').style.display='';
+}
+function onSignIn(resp){
+  ID_TOKEN = resp.credential;
+  hideLogin();
+  refresh().catch(e=>showLogin(e.message));
+}
+let initTries = 0;
+function initLogin(){
+  if (!window.google || !google.accounts) {
+    if (++initTries > 50) { showLogin('無法載入 Google 登入元件，請重新整理'); return; }
+    setTimeout(initLogin, 200); return;
+  }
+  if (!CLIENT_ID) { showLogin('系統尚未設定 Google 用戶端 ID（指令碼屬性 GOOGLE_CLIENT_ID）'); return; }
+  google.accounts.id.initialize({ client_id: CLIENT_ID, callback: onSignIn });
+  google.accounts.id.renderButton(document.getElementById('gsi'), { theme:'outline', size:'large', text:'signin_with', locale:'zh-TW' });
+  showLogin('請使用 Google 帳號登入');
+}
+async function srv(action, args) {
+  if (!ID_TOKEN) throw new Error('請先登入');
+  if (API_URL.startsWith('REPLACE')) throw new Error('前端尚未設定 API_URL');
+  // 以 text/plain 送出，避免瀏覽器發出需要預檢的跨網域請求
+  const res = await fetch(API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action, args: Object.assign({}, args || {}, { idToken: ID_TOKEN }) })
+  });
+  const data = await res.json();
+  if (data.ok) return data.result;
+  const msg = data.error || '';
+  if (/登入已過期|登入憑證|未登入|請先登入/.test(msg)) { ID_TOKEN = ''; showLogin('登入已過期，請重新登入'); }
+  throw new Error(msg);
+}
+// 寫入動作：成功後重新讀取，失敗則提示錯誤
+async function act(action, args) {
+  try { const r = await srv(action, args); await refresh(); return r; }
+  catch (e) { alert(e.message); return undefined; }
+}
+async function refresh() {
+  D = await srv('dashboard', {});
+  renderAll();
+}
+function renderAll() {
+  document.getElementById('who').textContent = D.role ? `${D.email}｜${D.role}` : `${D.email || '（無法取得帳號）'}｜未列入權限表`;
+  renderHome(); renderOnb(); renderComp(); renderEvents(); renderOff(); renderAudit();
+}
+
+// ---------- 分頁 ----------
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.classList.remove('on'));
+  document.querySelectorAll('section').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on'); document.getElementById(b.dataset.tab).classList.add('on');
+  if (b.dataset.tab==='home') renderHome();
+});
+function goTab(tab){ document.querySelector(`nav button[data-tab="${tab}"]`).click(); }
+
+// ---------- 首頁：日期與農曆 ----------
+const STEMS='甲乙丙丁戊己庚辛壬癸', BRANCHES='子丑寅卯辰巳午未申酉戌亥';
+const CN=['一','二','三','四','五','六','七','八','九','十','十一','十二'];
+function todayTW(){ return new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Taipei'})); }
+function lunarText(t){
+  try {
+    const p = new Intl.DateTimeFormat('en-US-u-ca-chinese',{timeZone:'Asia/Taipei',year:'numeric',month:'numeric',day:'numeric',relatedYear:'numeric'}).formatToParts(t);
+    const get = k => (p.find(x=>x.type===k)||{}).value || '';
+    const y = parseInt(get('relatedYear'),10);
+    const rel = STEMS[(y-4)%10] + BRANCHES[(y-4)%12];
+    const mo = get('month'); const leap = mo.includes('bis'); const m = parseInt(mo,10); const dd = parseInt(get('day'),10);
+    let ds;
+    if (dd<=10) ds='初'+CN[dd-1]; else if (dd<20) ds='十'+CN[dd-11]; else if (dd===20) ds='二十';
+    else if (dd<30) ds='廿'+CN[dd-21]; else ds='三十';
+    return `農曆 ${rel}年 ${leap?'閏':''}${CN[m-1]}月${ds}`;
+  } catch(e){ return '農曆：瀏覽器不支援'; }
+}
+function renderHome(){
+  const t = todayTW(); const roc = t.getFullYear()-1911;
+  document.getElementById('homeDate').textContent =
+    `${t.getFullYear()}/${String(t.getMonth()+1).padStart(2,'0')}/${String(t.getDate()).padStart(2,'0')}（週${WEEK[t.getDay()]}）`;
+  document.getElementById('homeSub').textContent = `民國 ${roc} 年 ${t.getMonth()+1} 月 ${t.getDate()} 日　${lunarText(t)}`;
+  const today = new Date(t.getFullYear(), t.getMonth(), t.getDate());
+  if (!D.role) { document.getElementById('bdayList').innerHTML='<div class="sub">無權限查看</div>'; }
+  else if (!D.emp) { document.getElementById('bdayList').innerHTML='<div class="sub">此角色不顯示生日</div>'; }
+  else {
+    const items = D.emp.map(e=>{
+      const [m,d] = String(e['生日(MM-DD)']||'').split('-').map(Number);
+      if (!m || !d) return null;
+      let next = new Date(today.getFullYear(), m-1, d);
+      if (next < today) next = new Date(today.getFullYear()+1, m-1, d);
+      return {name:e['姓名'], md:e['生日(MM-DD)'], days:Math.round((next-today)/86400000)};
+    }).filter(x=>x && x.days<=14).sort((a,b)=>a.days-b.days);
+    document.getElementById('bdayList').innerHTML = items.length
+      ? items.map(x=>`<div>🎂 ${x.name}　${x.md}　${x.days===0?'<span class="pill ok">今天</span>':`還有 ${x.days} 天`}</div>`).join('<br>')
+      : '<div class="sub">未來 14 天沒有生日</div>';
+  }
+  renderCerts(today);
+  renderTodo();
+}
+
+// ---------- 證照 ----------
+function certStage(d){
+  if (d<0) return {label:'已過期', cls:'bad'};
+  if (d<=7) return {label:'1週前', cls:'warn'};
+  if (d<=30) return {label:'1個月前', cls:'warn'};
+  if (d<=182) return {label:'半年前', cls:'warn'};
+  if (d<=365) return {label:'1年前', cls:'ok'};
+  return null;
+}
+function renderCerts(today){
+  const el = document.getElementById('certList');
+  if (!D.certs) { el.innerHTML='<div class="sub">此角色不顯示證照</div>'; return; }
+  const f = document.getElementById('certFilter').value;
+  const rows = D.certs.map(c=>{
+    const [y,m,d] = String(c['到期日(YYYY-MM-DD)']).split('-').map(Number);
+    const days = Math.round((new Date(y,m-1,d)-today)/86400000);
+    return {who:c['姓名'], name:c['證照名稱'], exp:c['到期日(YYYY-MM-DD)'], days, stage:certStage(days)};
+  }).filter(x=>x.stage && (f==='all' || x.stage.label===f)).sort((a,b)=>a.days-b.days);
+  el.innerHTML = rows.length
+    ? rows.map(x=>`<div>${x.who}　${x.name}　<span class="sub">到期 ${x.exp}</span>　<span class="pill ${x.stage.cls}">${x.stage.label}</span></div>`).join('<br>')
+    : '<div class="sub">目前沒有需要提醒的證照</div>';
+}
+
+// ---------- 待辦（由後端資料推導，只列未結案） ----------
+function openTodos(){
+  const list = [];
+  (D.onboard||[]).forEach(o=>{
+    if (o['狀態']==='待確認') list.push({cat:'A', name:o['姓名'], text:'人事確認：配發正式編號', st:'待確認', tab:'onb'});
+    if (o['狀態']==='已配號') list.push({cat:'A', name:o['姓名'], text:`物品簽收並結案（${o['員工編號']}）`, st:'已配號', tab:'onb'});
+  });
+  (D.comp||[]).forEach(c=>{
+    if (String(c['狀態']).startsWith('草案')) list.push({cat:'B', name:c['員工編號'], text:'列印議定書，簽回後標記已簽回', st:'草案', tab:'comp'});
+  });
+  (D.events||[]).forEach(e=>{
+    if (e['狀態']==='待核定') list.push({cat:'C', name:e['員工編號'], text:`${e['類型']}：待核定`, st:'待核定', tab:'event'});
+    if (e['狀態']==='申訴中') list.push({cat:'C', name:e['員工編號'], text:`${e['類型']}：申訴處理中`, st:'申訴中', tab:'event'});
+  });
+  (D.offs||[]).forEach(f=>{
+    if (f['狀態']==='待確認離職') list.push({cat:'D', name:f['員工編號'], text:`離職結案（生效日 ${f['生效日']}）`, st:'待確認離職', tab:'off'});
+  });
+  return list;
+}
+function renderTodo(){
+  const f = document.getElementById('todoFilter').value;
+  const rows = openTodos().filter(x=>f==='all'||x.cat===f);
+  document.getElementById('todoBody').innerHTML = rows.map(x=>
+    `<tr><td>${CAT[x.cat]}</td><td>${x.name}</td><td>${x.text}</td><td><span class="pill warn">${x.st}</span></td>
+     <td><button class="act ghost" onclick="goTab('${x.tab}')">前往處理</button></td></tr>`).join('')
+    || '<tr><td colspan="5" class="sub">目前沒有未結案的待辦</td></tr>';
+}
+
+// ---------- A 入職 ----------
+function renderOnb(){
+  const list = D.onboard || [];
+  if (!D.onboard) { document.getElementById('onbBody').innerHTML='<tr><td colspan="6" class="sub">此角色無入職資料權限</td></tr>'; document.getElementById('onbSign').innerHTML=''; return; }
+  document.getElementById('onbBody').innerHTML = list.map(o=>{
+    const st = o['狀態'];
+    const pill = st==='已配號'||st==='已結案' ? 'ok' : 'warn';
+    const co = o['事業體'];
+    const form = st==='待確認' ? `
+      <select id="co-${o.id}"><option value="">事業體</option><option value="TC">太綺水電 TC</option><option value="BJ">匠人本紀 BJ</option></select>
+      <input type="date" id="hd-${o.id}">
+      <button class="act" onclick="confirmOnb('${o.id}')">人事確認</button>` : '';
+    return `<tr><td>${o['姓名']}</td><td>${co?((D.ceilings[co]||{}).name||co):'—'}</td><td>${o['到職日']||'—'}</td>
+      <td><span class="pill ${pill}">${st}</span></td><td>${o['員工編號']||'—'}</td><td>${form}</td></tr>`;
+  }).join('');
+  document.getElementById('onbSign').innerHTML = list.filter(o=>o['狀態']==='已配號').map(o=>
+    `<div class="card"><strong>${o['姓名']}（${o['員工編號']}）</strong>　勾選物品：${String(o['物品']||'').split('、').map(a=>`<label><input type="checkbox"> ${a}</label>`).join(' ')}
+     <button class="act ghost" onclick="alert('列印預覽：紀錄編號與簽名欄於正式版產生（尚未實作）')">列印預覽</button>
+     <button class="act" onclick="closeOnb('${o.id}')">簽收完成（結案）</button></div>`).join('') || '<div class="sub">尚無待簽收的員工</div>';
+}
+function confirmOnb(id){
+  const co = document.getElementById('co-'+id).value;
+  const hd = document.getElementById('hd-'+id).value;
+  if (!co || !hd){ alert('請選事業體與到職日'); return; }
+  act('onboardConfirm', {id, co, hireDate:hd});
+}
+function closeOnb(id){ act('onboardClose', {id}); }
+
+// ---------- B 薪資（二次密碼由後端驗證） ----------
+function renderComp(){
+  const gate = document.getElementById('compGate'), panel = document.getElementById('compPanel');
+  if (!D.comp) {
+    // 有權限但尚未解鎖 → 顯示密碼輸入；無權限 → 隱藏整個區塊
+    const canUnlock = ['人事','專案經理','發起人'].includes(D.role);
+    gate.style.display = canUnlock ? 'block' : 'none';
+    panel.style.display = 'none';
+    return;
+  }
+  gate.style.display='none'; panel.style.display='block';
+  document.getElementById('compBody').innerHTML = D.comp.map(c=>{
+    const ceil = (D.ceilings[c['事業體']]||{ceiling:{}}).ceiling[c['職等']];
+    const over = Number(c['薪資']) > ceil;
+    const isDraft = String(c['狀態']).startsWith('草案');
+    const btn = isDraft ? `<input id="at-${c.id}" placeholder="附件 Drive ID">
+      <button class="act" onclick="signComp('${c.id}')">標記紙本已簽回</button>` : '—';
+    return `<tr><td>${c['員工編號']}</td><td>${(D.ceilings[c['事業體']]||{}).name||c['事業體']}</td><td>${c['職等']} / ${Number(c['薪資']).toLocaleString()}</td>
+      <td>${ceil?ceil.toLocaleString():'—'} ${over?'<span class="pill bad">超過天花板</span>':''}</td>
+      <td><span class="pill ${isDraft?'warn':'ok'}">${c['狀態']}</span></td><td>${c['附件DriveID']||'—'}</td><td>${btn}</td></tr>`;
+  }).join('');
+}
+function unlockComp(){
+  const pw = document.getElementById('pw').value;
+  srv('unlockSecond', {pw}).then(()=>{ document.getElementById('pwErr').textContent=''; refresh(); })
+    .catch(e=>{ document.getElementById('pwErr').textContent = e.message; });
+}
+function signComp(id){
+  const a = document.getElementById('at-'+id).value.trim();
+  if (!a){ alert('必須填入已簽回附件的 Drive 檔案 ID'); return; }
+  act('compSign', {id, attachmentId:a});
+}
+
+// ---------- C 在職事件 ----------
+function submitEvent(){
+  const type = document.getElementById('evType').value;
+  const emp = document.getElementById('evEmp').value.trim();
+  const facts = document.getElementById('evFacts').value.trim();
+  const leave = document.getElementById('evLeave').checked;
+  let err = '';
+  if (!emp || !facts) err='員工與事實必填';
+  else if (FORBIDDEN_UI.find(w=>facts.includes(w))) err='禁用主觀詞，請改寫為具體事實';
+  else if (!leave) err='請勾選已排除依法請假、休假日';
+  document.getElementById('evErr').textContent = err;
+  if (err) return;
+  act('eventSubmit', {type, emp, facts, leaveExcluded:leave}).then(r=>{
+    if (r) { document.getElementById('evFacts').value=''; document.getElementById('evLeave').checked=false; }
+  });
+}
+function decideEvent(id, a){ act('eventDecide', {id, act:a}); }
+function renderEvents(){
+  const el = document.getElementById('evBody');
+  if (!D.events) { el.innerHTML='<tr><td colspan="6" class="sub">此角色無在職事件權限</td></tr>'; return; }
+  const emp = document.getElementById('empView').checked;
+  const canDecide = D.role==='發起人';
+  el.innerHTML = D.events.map(e=>{
+    const st = e['狀態'];
+    const cls = st==='已核定'?'ok':(st==='待核定'?'warn':'bad');
+    const btns = (!emp && canDecide && (st==='待核定'||st==='申訴中')) ?
+      `<button class="act" onclick="decideEvent('${e.id}','approve')">核定</button>
+       ${st==='待核定'?`<button class="act ghost" onclick="decideEvent('${e.id}','appeal')">轉申訴</button>`:''}
+       <button class="act ghost" onclick="decideEvent('${e.id}','revoke')">撤銷</button>` : '';
+    const pts = e['點數'];
+    return `<tr><td>${e['員工編號']}</td><td>${e['類型']}</td><td>${e['事實']}</td><td><span class="pill ${cls}">${st}</span></td>
+      <td>${emp||pts===null?'（隱藏）':(pts>0?'+':'')+pts}</td><td>${btns}</td></tr>`;
+  }).join('');
+}
+
+// ---------- D 離職 ----------
+function renderOff(){
+  const el = document.getElementById('offBody');
+  if (!D.offs) { el.innerHTML='<tr><td colspan="7" class="sub">此角色無離職資料權限</td></tr>'; return; }
+  el.innerHTML = D.offs.map(f=>{
+    const items = JSON.parse(f['物品清單(JSON)']||'[]');
+    const missing = items.filter(a=>!a.ret);
+    const sup = f['主管交接']===true || String(f['主管交接']).toUpperCase()==='TRUE';
+    const open = f['狀態']==='待確認離職';
+    const canClose = open && missing.length===0 && sup && D.role==='人事';
+    return `<tr><td>${f['員工編號']}</td><td>${f['離職類型']}</td><td>${f['生效日']}</td>
+      <td><span class="pill ${open?'warn':'ok'}">${f['狀態']}</span></td>
+      <td>${items.length? (missing.length? missing.map(m=>`<label><input type="checkbox" ${open?'':'disabled'} onchange="retItem('${f.id}','${m.n}',this.checked)"> ${m.n}</label>`).join('<br>') : '已全數回收') : '—'}</td>
+      <td><label><input type="checkbox" ${sup?'checked':''} ${open?'':'disabled'} onchange="supOk('${f.id}',this.checked)"> 已交接</label></td>
+      <td><button class="act" ${canClose?'':'disabled'} onclick="closeOff('${f.id}')">確認離職結案</button></td></tr>`;
+  }).join('');
+}
+function retItem(id, name, v){ act('offboardUpdate', {id, itemName:name, ret:v}); }
+function supOk(id, v){ act('offboardUpdate', {id, supervisorOk:v}); }
+function closeOff(id){ act('offboardClose', {id}); }
+
+// ---------- E 稽核 ----------
+function renderAudit(){
+  const el = document.getElementById('auditBody');
+  if (!D.audit) { el.innerHTML='<tr><td colspan="5" class="sub">此角色無稽核權限</td></tr>'; return; }
+  el.innerHTML = D.audit.map(r=>
+    `<tr><td>${r['序號']}</td><td>${r['時間']}</td><td>${r['操作人']}</td><td>${r['動作']}</td><td class="hash">${String(r['雜湊']).slice(0,16)}…</td></tr>`).join('')
+    || '<tr><td colspan="5">尚無紀錄</td></tr>';
+}
+function verifyChain(){
+  srv('verifyAudit', {}).then(r=>{
+    document.getElementById('verifyMsg').innerHTML = r.ok
+      ? `<span class="pill ok">驗證通過（${r.count} 列）</span>`
+      : `<span class="pill bad">第 ${r.badSeq} 列不符，鏈已被改動</span>`;
+  }).catch(e=>{ document.getElementById('verifyMsg').innerHTML = `<span class="pill bad">${e.message}</span>`; });
+}
+
+// ---------- 啟動 ----------
+initLogin();
+
+</script>
+</body>
+</html>
