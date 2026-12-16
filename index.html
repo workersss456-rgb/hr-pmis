@@ -152,13 +152,30 @@
   @media print {
     @page { size:A4; margin:10mm; }
     * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
-    body > *:not(#cardPrint) { display:none !important; }
-    #cardPrint { display:block !important; color:var(--ink); font-size:10.5px; line-height:1.5; }
+    body > *:not(#cardPrint):not(#signPrint) { display:none !important; }
+    #cardPrint, #signPrint { display:none !important; }
+    body.print-card #cardPrint { display:block !important; color:var(--ink); font-size:10.5px; line-height:1.5; }
+    body.print-sign #signPrint { display:block !important; color:#1E2D45; font-size:11px; line-height:1.55; }
+    #signPrint .sg-head { display:flex; justify-content:space-between; align-items:flex-start; border-bottom:2px solid var(--navBg); padding-bottom:8px; margin-bottom:10px; }
+    #signPrint .sg-co { font-size:15px; font-weight:700; color:var(--navBg); }
+    #signPrint .sg-title { font-size:18px; font-weight:700; color:var(--navBg); }
+    #signPrint .sg-meta { color:var(--mute); font-size:10px; text-align:right; }
+    #signPrint table { width:100%; border-collapse:collapse; margin-bottom:6px; }
+    #signPrint th, #signPrint td { border:1px solid var(--line); padding:4px 6px; text-align:left; vertical-align:top; }
+    #signPrint th { background:var(--soft); color:var(--mute); font-weight:500; }
+    #signPrint .sg-info th { width:80px; }
+    #signPrint h3 { font-size:12px; color:var(--navBg); margin:10px 0 4px; }
+    #signPrint .c { text-align:center; font-size:13px; }
+    #signPrint .sg-m { color:var(--mute); font-size:10px; }
+    #signPrint .sg-decl { margin:12px 0 4px; border-left:3px solid var(--accent); padding-left:8px; }
+    #signPrint .sg-note { color:var(--mute); font-size:10px; }
+    #signPrint .sg-sign td { width:50%; height:44px; vertical-align:bottom; }
+    #signPrint .sg-sign tr:first-child td { height:auto; background:var(--soft); color:var(--mute); font-size:10px; }
     #cardPrint .pr-band { background:var(--navBg); color:#fff; border-radius:8px; padding:10px 14px; display:flex; justify-content:space-between; align-items:center; }
     #cardPrint .pr-band .t { font-size:16px; font-weight:700; }
     #cardPrint .pr-band .s { font-size:10px; opacity:.85; }
     #cardPrint .pr-hero { display:flex; gap:14px; align-items:center; border:1px solid var(--line); border-radius:10px; padding:12px; margin:10px 0; }
-    #cardPrint .pr-photo { width:84px; height:84px; flex:0 0 84px; border-radius:8px; overflow:hidden; background:#E8EEF7; }
+    #cardPrint .pr-photo { width:35mm; height:45mm; flex:0 0 35mm; border-radius:8px; overflow:hidden; background:#E8EEF7; }
     #cardPrint .pr-photo img, #cardPrint .pr-photo svg { width:100%; height:100%; object-fit:cover; display:block; }
     #cardPrint .nm { font-size:18px; font-weight:700; color:var(--navBg); }
     #cardPrint .st { font-size:10px; background:#E6F7F4; color:var(--ok); border-radius:999px; padding:1px 8px; vertical-align:middle; margin-left:6px; }
@@ -235,6 +252,7 @@
     <span class="navSoon" data-ico="chart">報表中心</span>
     <div class="navGroup">管理</div>
     <button data-tab="tpl" id="navTpl" data-ico="file" style="display:none">表單模板</button>
+    <button data-tab="rules" id="navRules" data-ico="chart" style="display:none">薪資規則</button>
     <button data-tab="settings" id="navSettings" data-ico="gear" style="display:none">系統設定</button>
   </nav>
 </aside>
@@ -361,6 +379,10 @@
     <div class="card" id="cardArea"></div>
   </div>
 
+  <div id="pSign" class="pane">
+    <div id="signArea"></div>
+  </div>
+
   <div id="pAnom" class="pane">
     <div class="card">
       <h2>資料異常管理（待補）</h2>
@@ -452,11 +474,25 @@
     <div class="ecFoot"><button class="act teal" onclick="saveTplCard()">儲存欄位設定</button></div>
   </div>
   <div class="card">
+    <h2 style="font-size:15px">D｜在職評分點數</h2>
+    <div class="sub">每個事件類別的點數（整數）。新增類別需先由董事長核定，這裡只調整既有類別。</div>
+    <div id="tplPoints"></div>
+    <div class="ecFoot"><button class="act teal" onclick="saveTplPoints()">儲存點數表</button><button class="act ghost" onclick="resetTplPoints()">恢復預設</button></div>
+  </div>
+  <div class="card">
     <h2 style="font-size:15px">C｜選項清單</h2>
     <div class="sub">下拉選單與簽收清單的選項，一行一個。</div>
     <div id="tplOpts"></div>
     <div class="ecFoot"><button class="act teal" onclick="saveTplOpts()">儲存選項清單</button><button class="act ghost" onclick="resetTplOpts()">恢復預設</button></div>
   </div>
+</section>
+
+<section id="rules">
+  <h2>薪資規則</h2>
+  <div class="sub">薪資結構參數（來源：太綺水電薪資結構參數表 v3.0）。修改後立即作為薪資試算與查詢的依據。</div>
+  <div class="subnav" id="ruleCo"></div>
+  <div class="card"><div id="ruleBody"></div>
+    <div class="ecFoot"><button class="act teal" onclick="saveRules()">儲存薪資參數</button><button class="act ghost" onclick="resetRules()">恢復預設</button></div></div>
 </section>
 
 <section id="settings">
@@ -506,6 +542,7 @@
 </div>
 <div id="toast"></div>
 <div id="cardPrint"></div>
+<div id="signPrint"></div>
 <div class="modalBg" id="modalBg" onclick="if(event.target===this)closeModal()"><div class="modal" id="modalBox"></div></div>
 
 <script>
@@ -613,6 +650,8 @@ function renderAll() {
   updateBell();
   document.querySelector('nav button[data-tab="tpl"]').style.display = isHR() ? '' : 'none';
   renderTpl();
+  document.querySelector('nav button[data-tab="rules"]').style.display = isHR() ? '' : 'none';
+  renderRules();
 }
 
 // ---------- 分頁 ----------
@@ -623,6 +662,7 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
   if (b.dataset.tab==='home') renderHome();
   if (b.dataset.tab==='settings') renderSettings();
   if (b.dataset.tab==='tpl') renderTpl();
+  if (b.dataset.tab==='rules') renderRules();
   if (b.dataset.tab==='onb') { CARD = null; renderCard(); showOnbPane('pHome'); }
 });
 function goTab(tab){ document.querySelector(`nav button[data-tab="${tab}"]`).click(); }
@@ -1272,6 +1312,7 @@ function renderCard(){
       <span>最後更新人員：${esc(CARD.updatedBy || '—')}</span>
       <span class="grow"></span>
       <button class="act ghost" onclick="openLogs()">查看異動紀錄</button>
+      <button class="act ghost" onclick="openSign('${ja(CARD.id)}')">物品簽收單</button>
       <button class="act ghost" ${ok ? '' : 'disabled'} onclick="exportCardXlsx()">匯出 Excel</button>
       <button class="act" ${ok ? '' : 'disabled'} onclick="printCard()">${ico('printer')}列印員工資料</button>
       <button class="act ghost" onclick="closeCard()">回到主頁</button>
@@ -1424,7 +1465,7 @@ function printCard(){
       <div class="src">來源：WORKERSSS.（人事專案管理系統）</div>
     </div>`;
   srv('cardLog', { id: CARD.id, type: '列印' }).catch(() => {});
-  window.print();
+  printPrep('print-card');
 }
 // 頂部搜尋：依姓名或員工編號找人，點選即開啟資料頁
 function searchEmp(){
@@ -1488,7 +1529,7 @@ async function exportCardXlsx(){
 function showOnbPane(p){
   document.querySelectorAll('#onb .pane').forEach(x => x.classList.toggle('on', x.id === p));
   document.querySelectorAll('#onb .subnav button').forEach(b => b.classList.toggle('on', b.dataset.pane === p));
-  document.querySelector('#onb .subnav').style.display = p === 'pCard' ? 'none' : '';
+  document.querySelector('#onb .subnav').style.display = (p === 'pCard' || p === 'pSign') ? 'none' : '';
   if (p === 'pHome') loadMetrics();
   if (p === 'pDetail') renderOnb();
   if (p === 'pAnom') loadAnomaly();
@@ -1576,7 +1617,7 @@ function renderOnb(){
   }).join('');
   document.getElementById('onbSign').innerHTML = D.onboard.filter(o => o['狀態'] === '已配號').map(o =>
     `<div class="card"><strong>${esc(o['姓名'])}（${esc(o['員工編號'])}）</strong>　勾選物品：${String(o['物品'] || '').split('、').map(a => `<label><input type="checkbox"> ${esc(a)}</label>`).join(' ')}
-     <button class="act ghost" onclick="alert('列印預覽：紀錄編號與簽名欄於正式版產生（尚未實作）')">列印預覽</button>
+     <button class="act ghost" onclick="openSign('${ja(o.id)}')">簽收單</button>
      <button class="act" onclick="closeOnb('${ja(o.id)}')">簽收完成（結案）</button></div>`).join('') || '<div class="sub">尚無待簽收的員工</div>';
 }
 
@@ -1676,10 +1717,25 @@ function renderTplOpts(){
     return `<div><label class="f">${esc(TPL_OPT_LABEL[k] || k)}</label><textarea rows="${Math.min(8, Math.max(3, list.length))}" onchange="tplOptSet('${k}',this.value)" style="width:100%">${esc(list.join('\n'))}</textarea></div>`;
   }).join('') + '</div>';
 }
+function renderTplPoints(){
+  if (!D.tplEdit) return;
+  const pts = D.tplEdit.points || {};
+  document.getElementById('tplPoints').innerHTML = '<table><thead><tr><th>事件類別</th><th style="width:120px">點數</th><th style="width:120px">系統預設</th></tr></thead><tbody>' +
+    Object.keys(D.tplEdit.pointsDef).map(k => `<tr><td>${esc(k)}</td><td><input type="number" step="1" min="-20" max="20" value="${esc(pts[k])}" data-pt="${esc(k)}" style="width:100px"></td><td class="sub" style="margin:0">${esc(D.tplEdit.pointsDef[k])}</td></tr>`).join('') + '</tbody></table>';
+}
+function saveTplPoints(){
+  const all = {};
+  document.querySelectorAll('#tplPoints input[data-pt]').forEach(el => { all[el.dataset.pt] = Number(el.value); });
+  act('tplSave', { module: 'points', json: JSON.stringify(all) }).then(r => { if (r) { renderTpl(); toast('點數表已套用'); } });
+}
+function resetTplPoints(){
+  if (!confirm('把點數恢復為系統預設？')) return;
+  act('tplSave', { module: 'points', json: JSON.stringify(D.tplEdit.pointsDef) }).then(r => { if (r) { renderTpl(); toast('已恢復預設點數'); } });
+}
 function renderTpl(){
   if (!D.tplEdit) return;
   tplDraft();
-  renderTplFields(); renderTplCustom(); renderTplOpts();
+  renderTplFields(); renderTplCustom(); renderTplOpts(); renderTplPoints();
 }
 // 儲存後重新讀取伺服器內容，確保畫面與資料一致
 function tplReloadAfter(p, msg){
@@ -1702,6 +1758,114 @@ function resetTplCard(){
 function resetTplOpts(){
   if (!confirm('把選項清單恢復為系統預設？')) return;
   tplReloadAfter(act('tplSave', { module: 'opts', json: '{}' }), '已恢復預設選項');
+}
+
+// ---------- 物品簽收單（人事、專案經理） ----------
+let SIGN = null;
+function printPrep(cls){ document.body.classList.add(cls); window.print(); }
+window.addEventListener('afterprint', () => document.body.classList.remove('print-card', 'print-sign'));
+function openSign(idE){
+  srv('signGet', { id: dj(idE) }).then(s => { SIGN = s; renderSign(); showOnbPane('pSign'); }).catch(e => alert(e.message));
+}
+function closeSign(){ SIGN = null; renderSign(); showOnbPane(CARD ? 'pCard' : 'pHome'); }
+function signDocChg(i, prop, v){ SIGN.docs[i][prop] = v; }
+function signItemChg(i, prop, v){ SIGN.items[i][prop] = v; }
+function renderSign(){
+  const box = document.getElementById('signArea');
+  if (!SIGN) { box.innerHTML = ''; return; }
+  box.innerHTML = `
+    <div class="epTop"><div class="epTitle">物品簽收單</div>
+      <div class="ecActs"><button class="act ghost" onclick="closeSign()">回到員工資料</button></div></div>
+    <div class="card">
+      <div class="kv" style="grid-template-columns:110px 1fr 110px 1fr;margin-bottom:16px">
+        <div class="k">員工編號</div><div class="v">${esc(SIGN.empNo || '—')}</div><div class="k">員工姓名</div><div class="v">${esc(SIGN.name)}</div>
+        <div class="k">所屬公司</div><div class="v">${esc(SIGN.company || '—')}</div><div class="k">部門</div><div class="v">${esc(SIGN.dept || '—')}</div>
+        <div class="k">入職日期</div><div class="v">${esc(SIGN.hire || '—')}</div><div class="k">最後儲存</div><div class="v">${esc(fmtTime(SIGN.updatedAt))}</div>
+      </div>
+      <div class="ecTitle" style="margin-bottom:6px">員工需繳交文件（員工提供）</div>
+      <table><thead><tr><th style="width:56px">編碼</th><th>文件名稱</th><th style="width:90px">已繳交</th><th style="width:100px">人資確認</th></tr></thead><tbody>
+        ${SIGN.docs.map((d, i) => `<tr><td>${i + 1}</td><td>${esc(d.n)}</td>
+          <td><input type="checkbox" ${d.got ? 'checked' : ''} onchange="signDocChg(${i},'got',this.checked)"></td>
+          <td><input type="checkbox" ${d.ok ? 'checked' : ''} onchange="signDocChg(${i},'ok',this.checked)"></td></tr>`).join('')}
+      </tbody></table>
+      <div class="ecTitle" style="margin:18px 0 6px">公司發放物品（公司提供）</div>
+      <table><thead><tr><th style="width:56px">編碼</th><th>物品名稱</th><th style="width:110px">數量</th><th style="width:110px">型號／門號／編號</th><th style="width:90px">員工簽收</th><th style="width:100px">人資確認</th></tr></thead><tbody>
+        ${SIGN.items.map((it, i) => `<tr><td>${i + 1}</td><td>${esc(it.n)}</td>
+          <td><input value="${esc(it.qty)}" style="width:96px" onchange="signItemChg(${i},'qty',this.value)"></td>
+          <td><input value="${esc(it.info)}" style="width:150px" onchange="signItemChg(${i},'info',this.value)"></td>
+          <td><input type="checkbox" ${it.emp ? 'checked' : ''} onchange="signItemChg(${i},'emp',this.checked)"></td>
+          <td><input type="checkbox" ${it.ok ? 'checked' : ''} onchange="signItemChg(${i},'ok',this.checked)"></td></tr>`).join('')}
+      </tbody></table>
+      <div class="note" style="margin-top:16px">簽收後留存紙本；物品或文件有更新，須重新簽名。制服於離職時回收。</div>
+      <div class="ecFoot"><button class="act" onclick="saveSign()">儲存勾選</button><button class="act teal" onclick="printSign()">${ico('printer')}預覽並列印</button></div>
+    </div>`;
+}
+function saveSign(){
+  const docs = {}, items = {};
+  SIGN.docs.forEach(d => { docs[d.n] = { got: d.got, ok: d.ok }; });
+  SIGN.items.forEach(it => { items[it.n] = { emp: it.emp, ok: it.ok, qty: it.qty, info: it.info }; });
+  act('signSave', { id: SIGN.id, json: JSON.stringify({ docs: docs, items: items }) }, true).then(r => {
+    if (r === undefined) return;
+    srv('signGet', { id: SIGN.id }).then(s => { SIGN = s; renderSign(); toast('簽收紀錄已儲存'); });
+  });
+}
+function printSign(){
+  if (!SIGN) return;
+  const s = SIGN;
+  const mark = b => b ? '☑' : '☐';
+  document.getElementById('signPrint').innerHTML = `
+    <div class="sg-head"><div><div class="sg-co">${esc(s.company || '')}</div><div class="sg-title">入職物品簽收單</div></div>
+      <div class="sg-meta">紀錄編號：${esc(s.empNo || '—')}-SIGN<br>列印日期：${new Date().toLocaleDateString('zh-TW')}<br>來源：WORKERSSS.（人事專案管理系統）</div></div>
+    <table class="sg-info"><tr><th>員工編號</th><td>${esc(s.empNo || '')}</td><th>員工姓名</th><td>${esc(s.name)}</td><th>所屬部門</th><td>${esc(s.dept || '')}</td><th>入職日期</th><td>${esc(s.hire || '')}</td></tr></table>
+    <h3>員工需繳交文件（員工提供）</h3>
+    <table><thead><tr><th style="width:44px">編碼</th><th>文件名稱</th><th style="width:70px">數量</th><th style="width:70px">已繳交</th><th style="width:70px">人資確認</th></tr></thead><tbody>
+      ${s.docs.map((d, i) => `<tr><td class="c">${i + 1}</td><td>${esc(d.n)}</td><td></td><td class="c">${mark(d.got)}</td><td class="c">${mark(d.ok)}</td></tr>`).join('')}
+    </tbody></table>
+    <h3>公司發放物品（公司提供）</h3>
+    <table><thead><tr><th style="width:44px">編碼</th><th>物品名稱</th><th style="width:70px">數量</th><th style="width:70px">員工簽收</th><th style="width:70px">人資確認</th></tr></thead><tbody>
+      ${s.items.map((it, i) => `<tr><td class="c">${i + 1}</td><td>${esc(it.n)}${it.info ? `<div class="sg-m">${esc(it.info)}</div>` : ''}</td><td class="c">${esc(it.qty)}</td><td class="c">${mark(it.emp)}</td><td class="c">${mark(it.ok)}</td></tr>`).join('')}
+    </tbody></table>
+    <p class="sg-decl">本人已經收到以上物品，並同意對上述發放物品妥善保管，並於離職當天交還所有物品；如有損壞或遺失，將依公司規定辦理賠償。（未滿試用期的員工離職，將依公司規定支付相關物品之成本費用。）制服於離職時回收。</p>
+    <p class="sg-note">簽收後留存紙本；物品或文件有更新，須重新簽名。</p>
+    <table class="sg-sign"><tr><td>員工簽名／日期</td><td>人資課承辦簽名／日期</td></tr><tr class="sg-line"><td></td><td></td></tr></table>`;
+  srv('cardLog', { id: s.id, type: '簽收單' }).catch(() => {});
+  printPrep('print-sign');
+}
+
+// ---------- 薪資規則（人事、發起人可調整） ----------
+let RULE_CO = 'TC';
+let RULE_DRAFT = null;
+function renderRules(){
+  if (!D.tplEdit || !D.tplEdit.salary) return;
+  if (!RULE_DRAFT) RULE_DRAFT = JSON.parse(JSON.stringify(D.tplEdit.salary));
+  document.getElementById('ruleCo').innerHTML = ['TC', 'BJ'].map(c => `<button class="${c === RULE_CO ? 'on' : ''}" onclick="RULE_CO='${c}';renderRules()">${esc(RULE_DRAFT[c].name)}</button>`).join('');
+  const co = RULE_DRAFT[RULE_CO];
+  const lv = ['一級', '二級', '三級', '四級'];
+  const num = (i, p) => `<input type="number" value="${co.grades[i][p]}" style="width:96px" onchange="ruleSet(${i},'${p}',Number(this.value))">`;
+  const rng = (i, kind, j) => {
+    const r = co.grades[i][kind];
+    if (!r) return '<td class="sub" style="margin:0">—</td>';
+    const p = r[j];
+    const txt = p[0] === p[1] ? String(p[0]) : p[0] + '~' + p[1];
+    return `<td><input value="${txt}" style="width:110px" onchange="ruleRng(${i},'${kind}',${j},this.value)"></td>`;
+  };
+  document.getElementById('ruleBody').innerHTML = (co.note ? `<div class="note">${esc(co.note)}</div>` : '') +
+    `<div style="overflow:auto"><table><thead><tr><th>職等</th><th>職稱</th><th>起薪</th><th>年增幅上限</th><th>天花板</th><th>管理津貼</th>${lv.map(l => `<th>外勤 ${l}</th>`).join('')}${lv.map(l => `<th>內勤 ${l}</th>`).join('')}</tr></thead><tbody>` +
+    co.grades.map((g, i) => `<tr><td><b>${esc(g.g)}</b></td><td>${esc(g.title)}</td><td>${num(i, 'start')}</td><td>${num(i, 'step')}</td><td>${num(i, 'cap')}</td><td>${num(i, 'mgmt')}</td>${[0, 1, 2, 3].map(j => rng(i, 'field', j)).join('')}${[0, 1, 2, 3].map(j => rng(i, 'office', j)).join('')}</tr>`).join('') +
+    `</tbody></table></div><div class="sub" style="margin-top:8px">津貼區間以「下限~上限」填寫，例如 1000~4000；只有一個數字代表固定金額。「—」表示該職等沒有此津貼表。</div>`;
+}
+function ruleSet(i, p, v){ RULE_DRAFT[RULE_CO].grades[i][p] = v; }
+function ruleRng(i, kind, j, t){
+  const m = String(t).replace(/,/g, '').match(/\d+/g) || ['0'];
+  const a = +m[0], b = m.length > 1 ? +m[1] : a;
+  RULE_DRAFT[RULE_CO].grades[i][kind][j] = [Math.min(a, b), Math.max(a, b)];
+}
+function saveRules(){
+  act('tplSave', { module: 'salary', json: JSON.stringify(RULE_DRAFT) }).then(r => { if (r) { RULE_DRAFT = null; renderRules(); toast('薪資參數已套用'); } });
+}
+function resetRules(){
+  if (!confirm('把薪資參數恢復為系統預設（太綺水電參數表 v3.0）？')) return;
+  act('tplSave', { module: 'salary', json: '{}' }).then(r => { if (r) { RULE_DRAFT = null; renderRules(); toast('已恢復預設薪資參數'); } });
 }
 
 // ---------- 啟動 ----------
