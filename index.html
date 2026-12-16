@@ -9,7 +9,15 @@
   :root { --ink:#1d1d1f; --mute:#6e6e73; --line:#e5e5ea; --bg:#f5f5f7; --card:#fff; --accent:#0a6cff; --warn:#c2410c; --ok:#15803d; --bad:#b91c1c; }
   * { box-sizing: border-box; }
   body { margin:0; font-family: -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; color:var(--ink); background:var(--bg); font-size:14px; }
-  header { background:#111; color:#fff; padding:12px 20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; }
+  :root { --brand:#111111; --brandText:#ffffff; }
+  header { background:var(--brand); color:var(--brandText); padding:10px 20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; }
+  .brand { display:flex; align-items:center; gap:12px; min-width:0; }
+  #logo { max-height:44px; max-width:160px; object-fit:contain; }
+  .coName { font-size:16px; font-weight:600; line-height:1.25; }
+  .sysName { font-size:13px; opacity:.92; }
+  .poweredBy { font-size:10px; opacity:.7; letter-spacing:.6px; margin-left:8px; }
+  .setGrid { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:12px; }
+  @media (max-width:760px) { .setGrid { grid-template-columns:1fr; } }
   header .tag { background:#b45309; padding:3px 8px; border-radius:4px; font-size:12px; }
   nav { display:flex; gap:4px; background:#fff; border-bottom:1px solid var(--line); padding:0 12px; overflow-x:auto; }
   nav button { border:0; background:none; padding:12px 14px; cursor:pointer; color:var(--mute); white-space:nowrap; border-bottom:2px solid transparent; font-size:14px; }
@@ -44,7 +52,13 @@
   <div id="loginMsg" class="sub"></div>
 </div>
 <header>
-  <div><strong>人事專案管理系統（HR PMIS）</strong></div>
+  <div class="brand">
+    <img id="logo" alt="" style="display:none">
+    <div>
+      <div class="coName" id="coName"></div>
+      <div class="sysName">人事專案管理系統<span class="poweredBy">WORKERSSS.</span></div>
+    </div>
+  </div>
   <span class="tag" id="who">連線中…</span>
 </header>
 <nav style="display:none">
@@ -54,6 +68,7 @@
   <button data-tab="event">C 在職事件</button>
   <button data-tab="off">D 離職交接</button>
   <button data-tab="audit">E 稽核日誌</button>
+  <button data-tab="settings" id="navSettings" style="display:none">系統設定</button>
 </nav>
 <main style="display:none">
 
@@ -179,6 +194,49 @@
   </div>
 </section>
 
+<!-- ============ 系統設定（僅發起人） ============ -->
+<section id="settings">
+  <div class="card">
+    <h2>公司設定</h2>
+    <div class="sub">LOGO 會顯示在左上角，系統主色會依 LOGO 自動帶出，可再手動調整。</div>
+    <div class="setGrid">
+      <div>
+        <label>公司 LOGO（JPG／PNG，300KB 以內）</label><br>
+        <input type="file" id="logoFile" accept="image/png,image/jpeg" onchange="pickLogo(this)">
+        <div class="sub" id="logoStatus"></div>
+        <div id="logoPreview"></div>
+        <label>系統主色 <input type="color" id="brandPick" value="#111111"></label>
+      </div>
+      <div>
+        <label>公司名稱 <input id="cName" size="28"></label><br>
+        <label>統一編號 <input id="cTax" size="12" maxlength="8"></label><br>
+        <label>公司電話 <input id="cPhone" size="16"></label><br>
+        <label>試算表連結 <input id="cSheet" size="34" placeholder="https://docs.google.com/spreadsheets/..."></label><br>
+        <label>專案編號 <input id="cProj" size="16"></label>
+      </div>
+    </div>
+    <button class="act" onclick="saveCompany()">儲存公司設定</button>
+  </div>
+  <div class="card">
+    <h2>權限設定</h2>
+    <div class="sub">沒列在這裡、或未啟用的 Gmail 無法查看任何資料。新同仁用註冊連結申請，由你指派角色並啟用。</div>
+    <button class="act ghost" onclick="copyRegLink()">產生並複製註冊連結</button>
+    <button class="act ghost" onclick="addPermRow()">＋ 新增一列</button>
+    <table style="margin-top:10px"><thead><tr><th>姓名</th><th>職稱</th><th>角色</th><th>EMAIL</th><th>狀態</th><th></th></tr></thead>
+    <tbody id="permBody"></tbody></table>
+  </div>
+</section>
+
+<!-- ============ 申請加入（未列入權限表、持有註冊連結時顯示） ============ -->
+<div id="regBox" class="card" style="display:none;max-width:420px;margin:20px auto">
+  <h2>申請加入系統</h2>
+  <div class="sub">你的 Gmail 已驗證。送出後由發起人確認並指派角色，核准前無法查看任何資料。</div>
+  <div><input id="regName" placeholder="姓名"></div>
+  <div><input id="regTitle" placeholder="職稱（選填）"></div>
+  <button class="act" onclick="submitReg()">送出申請</button>
+  <div class="err" id="regErr"></div>
+</div>
+
 </main>
 
 <script>
@@ -195,7 +253,7 @@ const FORBIDDEN_UI = ['不符預期','仍有落差','能力不足','表現不佳
 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ja = v => encodeURIComponent(String(v == null ? '' : v)).replace(/'/g, '%27');
 const dj = s => decodeURIComponent(String(s));
-let D = { email:'', role:null, ceilings:{}, secOk:false, onboard:[], comp:null, events:[], offs:[], emp:[], certs:[], audit:[] };
+let D = { email:'', role:null, ceilings:{}, secOk:false, onboard:[], comp:null, events:[], offs:[], emp:[], certs:[], audit:[], brand:{}, perms:null, company:null, roleList:[] };
 
 let ID_TOKEN = '';
 function showLogin(msg){
@@ -251,7 +309,10 @@ async function refresh() {
 }
 function renderAll() {
   document.getElementById('who').textContent = D.role ? `${D.email}｜${D.role}` : `${D.email || '（無法取得帳號）'}｜未列入權限表`;
-  renderHome(); renderOnb(); renderComp(); renderEvents(); renderOff(); renderAudit();
+  renderBrand();
+  document.getElementById('navSettings').style.display = D.role === '發起人' ? '' : 'none';
+  renderHome(); renderOnb(); renderComp(); renderEvents(); renderOff(); renderAudit(); renderSettings();
+  renderRegister();
 }
 
 // ---------- 分頁 ----------
@@ -260,6 +321,7 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('section').forEach(x=>x.classList.remove('on'));
   b.classList.add('on'); document.getElementById(b.dataset.tab).classList.add('on');
   if (b.dataset.tab==='home') renderHome();
+  if (b.dataset.tab==='settings') renderSettings();
 });
 function goTab(tab){ document.querySelector(`nav button[data-tab="${tab}"]`).click(); }
 
@@ -489,6 +551,178 @@ function verifyChain(){
       ? `<span class="pill ok">驗證通過（${r.count} 列）</span>`
       : `<span class="pill bad">第 ${r.badSeq} 列不符，鏈已被改動</span>`;
   }).catch(e=>{ document.getElementById('verifyMsg').innerHTML = `<span class="pill bad">${esc(e.message)}</span>`; });
+}
+
+// ---------- 品牌與配色（LOGO 決定頭部位置與系統主色） ----------
+function lumOf(hex){
+  const c = [1,3,5].map(i => parseInt(hex.substr(i,2),16)/255)
+    .map(v => v <= 0.03928 ? v/12.92 : Math.pow((v+0.055)/1.055, 2.4));
+  return 0.2126*c[0] + 0.7152*c[1] + 0.0722*c[2];
+}
+function applyBrand(hex){
+  const L = lumOf(hex);
+  const root = document.documentElement.style;
+  // 頭部文字用黑或白，取對比較高的那個
+  const useBlack = (L + 0.05) / 0.05 > 1.05 / (L + 0.05);
+  root.setProperty('--brand', hex);
+  root.setProperty('--brandText', useBlack ? '#111111' : '#ffffff');
+  // 主色太淺時當強調色會看不見，改用預設藍
+  root.setProperty('--accent', L > 0.85 ? '#1d4ed8' : hex);
+}
+// 從 LOGO 取出最常見的飽和色；忽略透明、近白、灰階像素
+function dominantColor(px){
+  const bins = new Map();
+  for (let i = 0; i < px.length; i += 4){
+    const r = px[i], g = px[i+1], b = px[i+2], a = px[i+3];
+    if (a < 128) continue;
+    const mx = Math.max(r,g,b), mn = Math.min(r,g,b);
+    if (mx > 235 && mn > 235) continue;
+    if (mx - mn < 28) continue;
+    const k = ((r>>4)<<8) | ((g>>4)<<4) | (b>>4);
+    bins.set(k, (bins.get(k)||0) + 1);
+  }
+  if (!bins.size) return '#111111';
+  let best = -1, bestN = 0;
+  bins.forEach((n,k) => { if (n > bestN) { bestN = n; best = k; } });
+  const toHex = v => (v*16+8).toString(16).padStart(2,'0');
+  return '#' + toHex((best>>8)&15) + toHex((best>>4)&15) + toHex(best&15);
+}
+function renderBrand(){
+  const b = D.brand || {};
+  applyBrand(/^#[0-9a-fA-F]{6}$/.test(b.color||'') ? b.color : '#111111');
+  document.getElementById('coName').textContent = b.name || '（尚未設定公司名稱）';
+  const img = document.getElementById('logo');
+  if (b.logoDataUrl){ img.src = b.logoDataUrl; img.style.display = ''; }
+  else { img.removeAttribute('src'); img.style.display = 'none'; }
+}
+
+// ---------- 申請加入（註冊連結） ----------
+let REG_TOKEN = (location.hash.match(/reg=([^&]+)/) || [])[1] || sessionStorage.getItem('regToken') || '';
+if (REG_TOKEN) sessionStorage.setItem('regToken', REG_TOKEN);
+function renderRegister(){
+  const show = !D.role && !!REG_TOKEN;
+  document.getElementById('regBox').style.display = show ? 'block' : 'none';
+  document.querySelectorAll('section').forEach(s => { s.style.display = show ? 'none' : ''; });
+}
+function submitReg(){
+  const name = document.getElementById('regName').value.trim();
+  if (!name){ document.getElementById('regErr').textContent = '請填姓名'; return; }
+  srv('registerRequest', { token: REG_TOKEN, name: name, title: document.getElementById('regTitle').value.trim() })
+    .then(() => {
+      alert('已送出，請等待發起人指派角色');
+      REG_TOKEN = ''; sessionStorage.removeItem('regToken');
+      history.replaceState(null, '', location.pathname);
+      refresh();
+    })
+    .catch(e => { document.getElementById('regErr').textContent = e.message; });
+}
+
+// ---------- 系統設定（發起人） ----------
+let LOGO_B64 = null, LOGO_MIME = null;
+let PERM_DRAFTS = [], PERM_LIST = [];
+function renderSettings(){
+  if (D.role !== '發起人') return;
+  const c = D.company || {};
+  document.getElementById('cName').value = c.companyName || '';
+  document.getElementById('cTax').value = c.taxId || '';
+  document.getElementById('cPhone').value = c.phone || '';
+  document.getElementById('cSheet').value = c.sheetUrl || '';
+  document.getElementById('cProj').value = c.projectNo || '';
+  const saved = /^#[0-9a-fA-F]{6}$/.test(c.brandColor||'') ? c.brandColor : ((D.brand && D.brand.color) || '#111111');
+  document.getElementById('brandPick').value = saved;
+  document.getElementById('logoStatus').textContent = c.hasLogo ? '目前已設定 LOGO（重新上傳即取代）' : '尚未上傳 LOGO';
+  renderPerms();
+}
+function pickLogo(input){
+  const f = input.files && input.files[0];
+  if (!f) return;
+  if (f.type !== 'image/png' && f.type !== 'image/jpeg'){ alert('LOGO 只接受 JPG 或 PNG'); input.value = ''; return; }
+  if (f.size > 300*1024){ alert('LOGO 檔案超過 300KB'); input.value = ''; return; }
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const S = 64, cv = document.createElement('canvas');
+      cv.width = S; cv.height = S;
+      const ctx = cv.getContext('2d');
+      ctx.drawImage(img, 0, 0, S, S);
+      let hex = '#111111';
+      try { hex = dominantColor(ctx.getImageData(0,0,S,S).data); } catch(e) {}
+      document.getElementById('brandPick').value = hex;
+      applyBrand(hex); // 先預覽，儲存後全站生效
+      const prev = document.getElementById('logoPreview');
+      prev.textContent = '';
+      const pi = document.createElement('img');
+      pi.src = reader.result; pi.style.maxHeight = '48px'; pi.style.maxWidth = '200px';
+      prev.appendChild(pi);
+      LOGO_B64 = String(reader.result).split(',')[1];
+      LOGO_MIME = f.type;
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(f);
+}
+function saveCompany(){
+  const v = id => document.getElementById(id).value.trim();
+  const color = document.getElementById('brandPick').value;
+  act('settingsSave', { companyName: v('cName'), taxId: v('cTax'), phone: v('cPhone'), sheetUrl: v('cSheet'), projectNo: v('cProj'), brandColor: color })
+    .then(ok => {
+      if (ok && LOGO_B64){
+        return act('logoUpload', { b64: LOGO_B64, mime: LOGO_MIME, color: color }).then(r => {
+          if (r){
+            LOGO_B64 = null; LOGO_MIME = null;
+            document.getElementById('logoFile').value = '';
+            document.getElementById('logoPreview').textContent = '';
+          }
+        });
+      }
+    });
+}
+function renderPerms(){
+  PERM_LIST = (D.perms || []).map(p => ({ isNew:false, email:p.email, name:p.name, title:p['職稱'], role:p.role, active:p.active }))
+    .concat(PERM_DRAFTS);
+  const isOn = v => v === true || String(v).toUpperCase() === 'TRUE';
+  document.getElementById('permBody').innerHTML = PERM_LIST.map((p,i) => {
+    const opts = [''].concat(D.roleList || []).map(r =>
+      `<option value="${esc(r)}" ${r === (p.role||'') ? 'selected' : ''}>${esc(r) || '待指派'}</option>`).join('');
+    const active = p.isNew ? false : isOn(p.active);
+    const pending = !p.isNew && !p.role;
+    return `<tr>
+      <td><input id="p${i}-name" value="${esc(p.name||'')}" placeholder="姓名"></td>
+      <td><input id="p${i}-title" value="${esc(p.title||'')}" placeholder="職稱"></td>
+      <td><select id="p${i}-role">${opts}</select>${pending ? ' <span class="pill warn">待指派</span>' : ''}</td>
+      <td><input id="p${i}-email" value="${esc(p.email||'')}" size="26" placeholder="Gmail"></td>
+      <td><label><input type="checkbox" id="p${i}-active" ${active ? 'checked' : ''}> 啟用</label></td>
+      <td><button class="act" onclick="savePerm(${i})">儲存</button></td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="6" class="sub">尚無權限資料</td></tr>';
+}
+function addPermRow(){
+  PERM_DRAFTS.push({ isNew:true, email:'', name:'', title:'', role:'', active:false });
+  renderPerms();
+}
+function savePerm(i){
+  const p = PERM_LIST[i];
+  if (!p) return;
+  const v = s => document.getElementById(`p${i}-${s}`).value.trim();
+  const args = {
+    origEmail: p.isNew ? '' : p.email,
+    email: v('email'), name: v('name'), title: v('title'), role: v('role'),
+    active: document.getElementById(`p${i}-active`).checked
+  };
+  act('permUpsert', args).then(ok => {
+    if (ok && p.isNew){ PERM_DRAFTS = []; renderPerms(); }
+  });
+}
+function copyRegLink(){
+  act('inviteCreate', {}).then(r => {
+    if (!r) return;
+    const url = location.origin + location.pathname + '#reg=' + r.token;
+    const exp = new Date(r.expires).toLocaleString('zh-TW');
+    const ok = () => alert('已複製註冊連結，有效至 ' + exp);
+    if (navigator.clipboard) navigator.clipboard.writeText(url).then(ok, () => prompt('請手動複製註冊連結：', url));
+    else prompt('請手動複製註冊連結：', url);
+  });
 }
 
 // ---------- 啟動 ----------
