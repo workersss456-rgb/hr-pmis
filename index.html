@@ -47,6 +47,15 @@
   .cfgrid .na { color:var(--mute); font-size:12px; }
   .secTitle { font-weight:600; margin:14px 0 4px; }
   .na { color:var(--mute); }
+  /* 入職頁：正方形指標卡、橘紅色異常、資料卡頁 */
+  .metricGrid .card { aspect-ratio:1 / 1; overflow:auto; display:flex; flex-direction:column; }
+  #impCard .sub { font-size:12px; line-height:1.6; }
+  #impCard input[type=file] { width:100%; font-size:12px; margin:8px 0; }
+  #impCard .act { align-self:flex-start; }
+  .pill.anom { background:#ffedd5; color:#c2410c; }
+  .anomBanner { background:#ffedd5; color:#c2410c; padding:8px 12px; border-radius:8px; margin:8px 0; font-size:13px; }
+  .cardHead { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; }
+  .cardFoot { display:flex; justify-content:flex-end; gap:8px; margin-top:18px; padding-top:14px; border-top:1px solid var(--line); position:sticky; bottom:0; background:#fff; }
   /* 列印：只印員工資料卡 */
   #cardPrint { display:none; }
   @media print {
@@ -158,7 +167,6 @@
 
 <!-- ============ A 入職 ============ -->
 <section id="onb">
-  <div class="card" id="cardArea" style="display:none"></div>
   <div class="subnav">
     <button class="on" data-pane="pHome" onclick="showOnbPane('pHome')">主頁</button>
     <button data-pane="pDetail" onclick="showOnbPane('pDetail')">明細</button>
@@ -175,13 +183,16 @@
       </div>
       <div class="card" id="impCard" style="display:none">
         <h2>批量匯入（Excel）</h2>
-        <div class="sub">先下載範本、填好後上傳。每一列都會檢查，只要有任何錯誤，整份都不會匯入。<br>管制資料（身分證、出生年月日、戶籍與通訊地址、電話、血型、緊急聯絡人）不在範本內，由人事於員工資料卡填寫。</div>
+        <div class="sub">先下載範本、填好後上傳。<br>管制資料（身分證、出生年月日、戶籍與通訊地址、電話、血型、緊急聯絡人）不在範本內，由人事於員工資料卡填寫。</div>
         <button class="act ghost" onclick="downloadOnbTemplate()">下載 Excel 範本</button>
         <input type="file" id="impFile" accept=".xlsx" onchange="pickImport(this)">
         <div class="sub" id="impMsg"></div>
-        <div id="impPreview"></div>
-        <button class="act" id="impGo" disabled onclick="runImport()" style="margin-top:10px">確認匯入</button>
       </div>
+    </div>
+    <div class="card" id="impPreviewCard" style="display:none">
+      <h2>匯入預覽</h2>
+      <div id="impPreview"></div>
+      <button class="act" id="impGo" disabled onclick="runImport()" style="margin-top:10px">確認匯入</button>
     </div>
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
@@ -212,6 +223,10 @@
       <tbody id="onbBody"></tbody></table>
     </div>
     <div class="card"><h2>物品簽收單（列印預覽）</h2><div class="sub">勾選後列印 A4 單頁，雙方簽名歸檔。紀錄編號於結案時配發。</div><div id="onbSign"></div></div>
+  </div>
+
+  <div id="pCard" class="pane">
+    <div class="card" id="cardArea"></div>
   </div>
 
   <div id="pAnom" class="pane">
@@ -394,9 +409,9 @@ async function srv(action, args) {
   throw new Error(msg);
 }
 // 寫入動作：成功後重新讀取，失敗則提示錯誤
-async function act(action, args) {
-  // 目前被點的按鈕在寫入期間顯示「處理中…」並停用，避免重複點擊
-  const btn = document.activeElement && document.activeElement.tagName === 'BUTTON' ? document.activeElement : null;
+async function act(action, args, useBusy) {
+  // 預設：目前被點的按鈕在寫入期間顯示「處理中…」；資料卡等整頁重繪的情況傳入 false
+  const btn = useBusy !== false && document.activeElement && document.activeElement.tagName === 'BUTTON' ? document.activeElement : null;
   if (btn) setBusy(btn, true);
   try { const r = await srv(action, args); toast('已完成'); await refresh(); return r; }
   catch (e) { alert(e.message); return undefined; }
@@ -939,6 +954,7 @@ async function pickImport(input){
 function renderImport(){
   const box = document.getElementById('impPreview');
   const go = document.getElementById('impGo');
+  document.getElementById('impPreviewCard').style.display = IMP_ROWS.length ? '' : 'none';
   if (!IMP_ROWS.length){ box.textContent = ''; go.disabled = true; return; }
   go.disabled = IMP_ROWS.some(r => r.errs.length);
   box.innerHTML = '<table><thead><tr><th>列</th><th>姓名</th><th>所屬公司</th><th>Email</th><th>結果</th></tr></thead><tbody>' +
@@ -966,13 +982,13 @@ let CARD = null;
 let ANOM = [];
 function loadCard(idE){
   const id = dj(idE);
-  srv('cardData', { id: id }).then(c => { CARD = c; renderCard(); }).catch(e => alert(e.message));
+  srv('cardData', { id: id }).then(c => { CARD = c; renderCard(); showOnbPane('pCard'); }).catch(e => alert(e.message));
 }
-function closeCard(){ CARD = null; renderCard(); }
+function closeCard(){ CARD = null; showOnbPane('pHome'); }
 function fieldCtl(x, val){
   const id = 'cf-' + x.k;
   if (x.t === 'ro') return `<div>${val ? esc(val) : '<span class="na">系統自動</span>'}</div>`;
-  if (x.t === 'select') return `<select id="${id}" style="width:100%"><option value="">請選擇</option>${(x.opts||[]).map(o => `<option value="${esc(o)}" ${o === val ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+  if (x.t === 'select') return `<select id="${id}" style="width:100%" onchange="cardFieldChanged()"><option value="">請選擇</option>${(x.opts||[]).map(o => `<option value="${esc(o)}" ${o === val ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
   if (x.t === 'date') return `<input type="date" id="${id}" value="${esc(val)}" style="width:100%">`;
   if (x.t === 'num') return `<input type="number" min="0" max="99" id="${id}" value="${esc(val)}" style="width:100%">`;
   if (x.t === 'area') return `<textarea id="${id}" rows="3" style="width:100%">${esc(val)}</textarea>`;
@@ -980,35 +996,42 @@ function fieldCtl(x, val){
 }
 function renderCard(){
   const box = document.getElementById('cardArea');
-  if (!CARD){ box.style.display = 'none'; box.innerHTML = ''; return; }
+  if (!CARD){ box.innerHTML = ''; return; }
   const miss = new Set(CARD.missing);
   const ok = miss.size === 0;
-  let html = `<h2>員工資料卡</h2>
-    <div class="sub">${esc(CARD.fields.name || '')}｜${esc(CARD.fields.empNo || '尚未配號')}｜${esc(CARD.status)}</div>`;
-  html += ok
-    ? '<div class="sub" style="color:#15803d">資料完整，可以列印與匯出。</div>'
-    : `<div style="color:#b91c1c;margin:6px 0">待補 ${miss.size} 項，補齊前不能列印或匯出。可以先儲存，之後再補。</div>`;
+  const applies = x => !x.c || (CARD.fields[x.c.k] || '') === x.c.v;
+  let html = `<div class="cardHead">
+      <div><h2 style="margin:0">員工資料卡</h2>
+      <div class="sub">${esc(CARD.fields.name || '')}　${esc(CARD.fields.empNo || '尚未配號')}　${esc(CARD.status)}</div></div>
+      <button class="act ghost" ${ok ? '' : 'disabled'} onclick="exportCardXlsx()">匯出 Excel</button>
+    </div>`;
+  html += ok ? '<div class="sub" style="color:var(--ok);margin:8px 0">資料完整</div>'
+    : `<div class="anomBanner">待補 ${miss.size} 項，補齊後才能列印或匯出</div>`;
   CARD.sections.forEach(sec => {
+    const rows = sec.rows.map(row => row.filter(applies)).filter(row => row.length);
     html += `<div class="secTitle">${esc(sec.t)}</div><div class="cfgrid">`;
-    sec.rows.forEach(row => row.forEach(x => {
+    rows.forEach(row => row.forEach(x => {
       const val = CARD.fields[x.k] || '';
-      const applies = !x.c || (CARD.fields[x.c.k] || '') === x.c.v;
       const flag = x.s ? ' 🔵' : '';
-      const pill = (miss.has(x.k) && applies) ? ' <span class="pill bad">待補</span>' : '';
-      const na = !applies ? ' <span class="na">（依上方選項不需填）</span>' : '';
+      const pill = miss.has(x.k) ? ' <span class="pill anom">待補</span>' : '';
       const wide = x.t === 'area' ? ' wide' : '';
-      html += `<div class="${wide}"><label class="f">${esc(x.l)}${flag}${pill}${na}</label>${fieldCtl(x, val)}</div>`;
+      html += `<div class="${wide}"><label class="f">${esc(x.l)}${flag}${pill}</label>${fieldCtl(x, val)}</div>`;
     }));
     html += '</div>';
   });
-  html += `<div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
-    <button class="act" onclick="saveCard()">儲存資料卡</button>
-    <button class="act" ${ok ? '' : 'disabled'} onclick="printCard()">列印／存成 PDF</button>
-    <button class="act" ${ok ? '' : 'disabled'} onclick="exportCardXlsx()">匯出 Excel</button>
-    <button class="act ghost" onclick="closeCard()">關閉</button></div>`;
+  html += `<div class="cardFoot">
+    <button class="act" onclick="saveCard()">儲存</button>
+    <button class="act" ${ok ? '' : 'disabled'} onclick="printCard()">列印</button>
+    <button class="act ghost" onclick="closeCard()">回到主頁</button></div>`;
   box.innerHTML = html;
-  box.style.display = '';
-  box.scrollIntoView({ behavior:'smooth', block:'start' });
+}
+
+// 選項改變時立即顯示或隱藏條件欄位（例如外國籍才出現國籍名稱）；保留已填內容與捲動位置
+function cardFieldChanged(){
+  flatCard(CARD.sections).forEach(x => { const el = document.getElementById('cf-' + x.k); if (el) CARD.fields[x.k] = el.value; });
+  const y = window.scrollY;
+  renderCard();
+  window.scrollTo({ top: y });
 }
 function saveCard(){
   const args = { id: CARD.id };
@@ -1017,7 +1040,7 @@ function saveCard(){
     const el = document.getElementById('cf-' + x.k);
     if (el) args[x.k] = el.value.trim();
   });
-  act('cardSave', args).then(r => {
+  act('cardSave', args, false).then(r => {
     if (!r) return;
     toast(r.missing ? `已儲存，尚待補 ${r.missing} 項` : '已儲存，資料完整');
     loadCard(ja(CARD.id));
@@ -1057,9 +1080,11 @@ async function exportCardXlsx(){
 function showOnbPane(p){
   document.querySelectorAll('#onb .pane').forEach(x => x.classList.toggle('on', x.id === p));
   document.querySelectorAll('#onb .subnav button').forEach(b => b.classList.toggle('on', b.dataset.pane === p));
+  document.querySelector('#onb .subnav').style.display = p === 'pCard' ? 'none' : '';
   if (p === 'pHome') loadMetrics();
   if (p === 'pDetail') renderOnb();
   if (p === 'pAnom') loadAnomaly();
+  window.scrollTo({ top: 0 });
 }
 async function loadAnomaly(){
   if (!isHR()) { ANOM = []; renderAnom(); renderPending(); return; }
@@ -1069,10 +1094,13 @@ async function loadAnomaly(){
 function renderAnom(){
   const el = document.getElementById('anomBody');
   if (!isHR()){ el.innerHTML = '<tr><td colspan="5" class="sub">資料異常管理僅人事可見</td></tr>'; return; }
-  el.innerHTML = ANOM.map(a => `<tr><td>${esc(a.name)}</td><td>${esc(a.empNo || '—')}</td><td>${esc(a.status)}</td>
-    <td>${a.missing.map(m => `<span class="pill warn">${esc(m)}</span>`).join(' ')}</td>
-    <td><button class="act ghost" onclick="loadCard('${ja(a.id)}')">補資料卡</button></td></tr>`).join('')
-    || '<tr><td colspan="5">目前沒有待補資料</td></tr>';
+  el.innerHTML = ANOM.map(a => {
+    const head = a.missing.slice(0, 3).map(m => `<span class="pill anom">${esc(m)}</span>`).join(' ');
+    const more = a.missing.length > 3 ? ` <span class="pill anom" title="${esc(a.missing.join('、'))}">+${a.missing.length - 3}</span>` : '';
+    return `<tr><td>${esc(a.name)}</td><td>${esc(a.empNo || '—')}</td><td>${esc(a.status)}</td>
+    <td>${head}${more}</td>
+    <td><button class="act ghost" onclick="loadCard('${ja(a.id)}')">補資料卡</button></td></tr>`;
+  }).join('') || '<tr><td colspan="5">目前沒有待補資料</td></tr>';
 }
 function fillYearOptions(){
   const sel = document.getElementById('mYear');
@@ -1097,12 +1125,15 @@ function renderPending(){
   const f = document.getElementById('pendFilter') ? document.getElementById('pendFilter').value : 'all';
   const rows = [];
   (D.onboard || []).forEach(o => {
-    if (o['狀態'] === '待確認' && (f === 'all' || f === 'onb')) rows.push({ cat:'入職待確認', name:o['姓名'], no:o['員工編號'] || '—', text:'人事確認：配發正式編號', go:'pDetail' });
-    if (o['狀態'] === '已配號' && (f === 'all' || f === 'sign')) rows.push({ cat:'待簽收結案', name:o['姓名'], no:o['員工編號'] || '—', text:'物品簽收並結案', go:'pDetail' });
+    if (o['狀態'] === '待確認' && (f === 'all' || f === 'onb')) rows.push({ cat:'<span class="pill warn">入職待確認</span>', name:o['姓名'], no:o['員工編號'] || '—', text:'人事確認：配發正式編號', go:'pDetail' });
+    if (o['狀態'] === '已配號' && (f === 'all' || f === 'sign')) rows.push({ cat:'<span class="pill warn">待簽收結案</span>', name:o['姓名'], no:o['員工編號'] || '—', text:'物品簽收並結案', go:'pDetail' });
   });
-  if (isHR() && (f === 'all' || f === 'anom')) ANOM.forEach(a => rows.push({ cat:'資料待補', name:a.name, no:a.empNo || '—', text:'待補：' + a.missing.join('、'), go:'pAnom' }));
+  if (isHR() && (f === 'all' || f === 'anom')) ANOM.forEach(a => rows.push({
+    cat:'<span class="pill anom">資料待補</span>', name:a.name, no:a.empNo || '—',
+    text:`<span title="${esc(a.missing.join('、'))}">缺 ${a.missing.length} 項</span>`, go:'pAnom'
+  }));
   document.getElementById('pendBody').innerHTML = rows.map(r =>
-    `<tr><td>${esc(r.cat)}</td><td>${esc(r.name)}</td><td>${esc(r.no)}</td><td>${esc(r.text)}</td><td><button class="act ghost" onclick="showOnbPane('${r.go}')">前往</button></td></tr>`
+    `<tr><td>${r.cat}</td><td>${esc(r.name)}</td><td>${esc(r.no)}</td><td>${r.text}</td><td><button class="act ghost" onclick="showOnbPane('${r.go}')">前往</button></td></tr>`
   ).join('') || '<tr><td colspan="5" class="sub">目前沒有待處理事項</td></tr>';
 }
 function seniorityOf(hire){
