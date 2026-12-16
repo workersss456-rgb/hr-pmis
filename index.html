@@ -131,6 +131,15 @@
 
 <!-- ============ A 入職 ============ -->
 <section id="onb">
+  <div class="card" id="impCard" style="display:none">
+    <h2>批量匯入（Excel）</h2>
+    <div class="sub">先下載範本、填好後上傳。每一列都會檢查，只要有任何錯誤，整份都不會匯入。<br>管制資料（身分證、出生年月日、地址、電話、銀行帳號、血型、緊急聯絡人）不在範本內，須由員工自助填寫。</div>
+    <button class="act ghost" onclick="downloadOnbTemplate()">下載 Excel 範本</button>
+    <input type="file" id="impFile" accept=".xlsx" onchange="pickImport(this)">
+    <div class="sub" id="impMsg"></div>
+    <div id="impPreview"></div>
+    <button class="act" id="impGo" disabled onclick="runImport()" style="margin-top:10px">確認匯入</button>
+  </div>
   <div class="card">
     <h2>A｜入職建檔與物品點交</h2>
     <div class="sub">員工自填送出後為「待確認」；人事確認後配發正式編號 [代碼][民國年]-[連號]。</div>
@@ -267,7 +276,7 @@ const FORBIDDEN_UI = ['不符預期','仍有落差','能力不足','表現不佳
 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ja = v => encodeURIComponent(String(v == null ? '' : v)).replace(/'/g, '%27');
 const dj = s => decodeURIComponent(String(s));
-let D = { email:'', role:null, ceilings:{}, secOk:false, onboard:[], comp:null, events:[], offs:[], emp:[], certs:[], audit:[], brand:{}, perms:null, company:null, roleList:[] };
+let D = { email:'', role:null, ceilings:{}, secOk:false, onboard:[], comp:null, events:[], offs:[], emp:[], certs:[], audit:[], brand:{}, perms:null, company:null, roleList:[], opts:{} };
 
 let ID_TOKEN = '';
 function showLogin(msg){
@@ -351,6 +360,7 @@ function renderAll() {
   document.getElementById('navSettings').style.display = D.role === '發起人' ? '' : 'none';
   renderHome(); renderOnb(); renderComp(); renderEvents(); renderOff(); renderAudit(); renderSettings();
   renderRegister();
+  document.getElementById('impCard').style.display = ['人事','專案經理','發起人'].includes(D.role) ? '' : 'none';
 }
 
 // ---------- 分頁 ----------
@@ -762,6 +772,152 @@ function copyRegLink(){
     const ok = () => toast('已複製註冊連結，有效至 ' + exp);
     if (navigator.clipboard) navigator.clipboard.writeText(url).then(ok, () => prompt('請手動複製註冊連結：', url));
     else prompt('請手動複製註冊連結：', url);
+  });
+}
+
+// ---------- A｜批量匯入（Excel） ----------
+// 欄位與後端 ONB_IMPORT_MAP_ 一致；選項一律取自後端 D.opts，不在前端另外寫死
+const IMP_FIELDS = [
+  {k:'applyFor', l:'應徵事業體單位', req:true, opt:'company'},
+  {k:'name', l:'姓名', req:true},
+  {k:'gender', l:'性別', opt:'gender'},
+  {k:'birthplace', l:'出生地'},
+  {k:'nationality', l:'國籍', opt:'nationality'},
+  {k:'marital', l:'婚姻狀況', opt:'marital'},
+  {k:'children', l:'子女數', num:true},
+  {k:'email', l:'Email', req:true, email:true},
+  {k:'edu', l:'學歷', opt:'edu'},
+  {k:'school', l:'學校名稱'},
+  {k:'major', l:'科系組別'},
+  {k:'grad', l:'畢肄', opt:'grad'},
+  {k:'shift', l:'日夜間部', opt:'shift'},
+  {k:'period', l:'就學起迄'},
+  {k:'history', l:'經歷', hint:'每筆一行：服務機關｜職位｜起迄年月｜薪資'},
+  {k:'skills', l:'專長'},
+  {k:'mil', l:'兵役狀況', opt:'mil'},
+  {k:'service', l:'服役期間'},
+  {k:'company', l:'所屬公司（人事）', req:true, opt:'company'},
+  {k:'dept', l:'部門（人事）', opt:'dept'},
+  {k:'workType', l:'工作類別（人事）', opt:'workType'},
+  {k:'grade', l:'職等（人事）', opt:'grade'},
+  {k:'level', l:'等級（人事）', opt:'level'},
+  {k:'mgmt', l:'是否管理職（人事）', opt:'yn'},
+  {k:'pay', l:'計薪方式（人事）', opt:'pay'},
+  {k:'hire', l:'到職日期（人事）', req:true, date:true},
+  {k:'labor', l:'勞保加保日期（人事）', date:true}
+];
+let IMP_ROWS = [];
+let XLSX_PROMISE = null;
+function loadXLSX(){
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  if (!XLSX_PROMISE) XLSX_PROMISE = new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+    s.onload = () => res(window.XLSX);
+    s.onerror = () => { XLSX_PROMISE = null; rej(new Error('無法載入 Excel 套件，請檢查網路後再試')); };
+    document.head.appendChild(s);
+  });
+  return XLSX_PROMISE;
+}
+async function downloadOnbTemplate(){
+  try {
+    const X = await loadXLSX();
+    const wb = X.utils.book_new();
+    const ws = X.utils.aoa_to_sheet([IMP_FIELDS.map(f => f.l)]);
+    ws['!cols'] = IMP_FIELDS.map(f => ({ wch: Math.max(12, f.l.length * 2) }));
+    X.utils.book_append_sheet(wb, ws, '入職資料');
+    const hintOf = f => f.opt ? (D.opts[f.opt] || []).join('、')
+      : f.hint ? f.hint
+      : f.date ? 'YYYY-MM-DD，例：2027-01-04'
+      : f.num ? '數字'
+      : f.email ? '例：name@example.com'
+      : '自由文字';
+    const ws2 = X.utils.aoa_to_sheet([['欄位', '填寫說明']].concat(IMP_FIELDS.map(f => [f.l, hintOf(f)])));
+    ws2['!cols'] = [{wch:28}, {wch:80}];
+    X.utils.book_append_sheet(wb, ws2, '填寫說明');
+    X.writeFile(wb, '入職匯入範本.xlsx');
+  } catch(e){ alert(e.message); }
+}
+function cellText(v){
+  if (v instanceof Date) return `${v.getFullYear()}-${String(v.getMonth()+1).padStart(2,'0')}-${String(v.getDate()).padStart(2,'0')}`;
+  return String(v == null ? '' : v).trim();
+}
+function validateRow(d){
+  const e = [];
+  IMP_FIELDS.forEach(f => {
+    const v = d[f.k];
+    if (!v){ if (f.req) e.push(f.l + '必填'); return; }
+    if (v.length > 200) e.push(f.l + '太長');
+    if (f.opt && !((D.opts[f.opt] || []).includes(v))) e.push(f.l + '選項不正確');
+    if (f.date && !/^\d{4}-\d{2}-\d{2}$/.test(v)) e.push(f.l + '須為 YYYY-MM-DD');
+    if (f.num && !/^\d{1,2}$/.test(v)) e.push(f.l + '須為數字');
+    if (f.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) e.push('Email 格式錯誤');
+  });
+  return e;
+}
+function parseImport(aoa){
+  if (!aoa.length) throw new Error('檔案是空的');
+  const head = aoa[0].map(h => String(h).trim());
+  const col = {};
+  IMP_FIELDS.forEach(f => {
+    const i = head.indexOf(f.l);
+    if (i < 0) throw new Error('缺少欄位「' + f.l + '」，請使用本系統下載的範本');
+    col[f.k] = i;
+  });
+  const rows = aoa.slice(1)
+    .map((row, i) => ({ line: i + 2, raw: row }))
+    .filter(x => x.raw.some(v => String(v).trim() !== ''));
+  if (rows.length > 200) throw new Error('單次最多匯入 200 筆，目前 ' + rows.length + ' 筆');
+  const out = rows.map(x => {
+    const d = {};
+    IMP_FIELDS.forEach(f => { d[f.k] = cellText(x.raw[col[f.k]]); });
+    return { line: x.line, data: d, errs: validateRow(d) };
+  });
+  // 本檔內重複（Email、姓名加到職日）
+  const seenE = new Map(), seenK = new Map();
+  out.forEach(r => {
+    const e = r.data.email.toLowerCase(), k = r.data.name + '|' + r.data.hire;
+    if (e && seenE.has(e)) { r.errs.push('Email 與第 ' + seenE.get(e) + ' 列重複'); }
+    else seenE.set(e, r.line);
+    if (k !== '|' && seenK.has(k)) { r.errs.push('與第 ' + seenK.get(k) + ' 列姓名與到職日相同'); }
+    else seenK.set(k, r.line);
+  });
+  return out;
+}
+async function pickImport(input){
+  const msg = document.getElementById('impMsg');
+  const f = input.files && input.files[0];
+  IMP_ROWS = []; renderImport();
+  if (!f) { msg.textContent = ''; return; }
+  try {
+    const X = await loadXLSX();
+    const wb = X.read(await f.arrayBuffer(), { type:'array', cellDates:true });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    const aoa = X.utils.sheet_to_json(ws, { header:1, raw:true, defval:'' });
+    IMP_ROWS = parseImport(aoa);
+    const bad = IMP_ROWS.filter(r => r.errs.length).length;
+    msg.textContent = `讀取 ${IMP_ROWS.length} 筆，其中 ${bad} 筆有錯誤。` + (bad ? '請修正後重新上傳。' : '全部通過，可以按「確認匯入」。');
+  } catch(e){ msg.textContent = e.message; }
+  renderImport();
+}
+function renderImport(){
+  const box = document.getElementById('impPreview');
+  const go = document.getElementById('impGo');
+  if (!IMP_ROWS.length){ box.textContent = ''; go.disabled = true; return; }
+  go.disabled = IMP_ROWS.some(r => r.errs.length);
+  box.innerHTML = '<table><thead><tr><th>列</th><th>姓名</th><th>應徵單位</th><th>Email</th><th>結果</th></tr></thead><tbody>' +
+    IMP_ROWS.map(r => `<tr><td>${r.line}</td><td>${esc(r.data.name)}</td><td>${esc(r.data.applyFor)}</td><td>${esc(r.data.email)}</td>
+      <td>${r.errs.length ? `<span class="pill bad">${esc(r.errs.join('；'))}</span>` : '<span class="pill ok">可匯入</span>'}</td></tr>`).join('') +
+    '</tbody></table>';
+}
+function runImport(){
+  const rows = IMP_ROWS.map(r => r.data);
+  act('onboardImport', { rows: rows }).then(n => {
+    if (!n) return;
+    IMP_ROWS = []; renderImport();
+    document.getElementById('impFile').value = '';
+    document.getElementById('impMsg').textContent = '';
+    toast('已匯入 ' + n + ' 筆，狀態為待確認');
   });
 }
 
