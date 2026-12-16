@@ -453,7 +453,7 @@
   </div>
   <div id="compPanel" style="display:none">
     <div class="card">
-      <h2>B｜薪資試算</h2>
+      <h2>薪資試算</h2>
       <div class="sub">職等、工作類別、技術等級、管理職由資料卡帶入，不需重複輸入。試算不改動資料；存為草案後才進入簽回流程。</div>
       <div class="frow"><div class="fl">員工</div><div><select id="sEmp"></select></div></div>
       <div class="frow"><div class="fl">年資起算日</div><div><input type="date" id="sStart"><div class="fh">留空則以資料卡的到職日起算</div></div></div>
@@ -473,7 +473,7 @@
 <!-- ============ C 在職事件 ============ -->
 <section id="event">
   <div class="card">
-    <h2>C｜在職事件與獎懲提報</h2>
+    <h2>在職事件與獎懲提報</h2>
     <div class="sub">員工由名單選擇（已配號且未離職）。禁用主觀詞；需確認已排除依法請假、休假日。</div>
     <div class="frow"><div class="fl">員工</div><div><select id="evEmp"></select></div></div>
     <div class="frow"><div class="fl">事件類型</div><div><select id="evType"></select><div class="fh">點數依「表單模板 → 在職評分點數」設定</div></div></div>
@@ -502,7 +502,7 @@
 <!-- ============ D 離職 ============ -->
 <section id="off">
   <div class="card">
-    <h2>D｜離職提報</h2>
+    <h2>離職提報</h2>
     <div class="sub">只能提報已完成物品簽收的員工；回收清單由簽收單上已簽收的物品帶入。</div>
     <div class="frow"><div class="fl">員工</div><div><select id="offEmp"></select></div></div>
     <div class="frow"><div class="fl">離職類型</div><div><select id="offType"></select></div></div>
@@ -520,7 +520,7 @@
 <!-- ============ E 稽核 ============ -->
 <section id="audit">
   <div class="card">
-    <h2>E｜操作紀錄</h2>
+    <h2>操作紀錄</h2>
     <div class="sub">僅發起人、專案經理、人事可見。每列的雜湊 = SHA-256(前一列雜湊 + 本列內容)。專案經理只看時間與動作類型。</div>
     <button class="act" onclick="verifyChain()">驗證整條鏈</button>
     <span id="verifyMsg" style="margin-left:8px"></span>
@@ -534,26 +534,26 @@
   <h2>表單模板</h2>
   <div class="sub">各階段的欄位名稱、必填、顯示與選項，由人事在這裡調整。儲存後立即套用到入職表單、員工資料卡與列印版面。隱藏欄位的既有資料仍保留，不會被刪除。</div>
   <div class="card">
-    <h2 style="font-size:15px">A｜員工資料欄位（入職與資料卡共用）</h2>
+    <h2 style="font-size:15px">員工資料欄位（入職與資料卡共用）</h2>
     <div class="sub">系統必備欄位（員工編號、姓名、所屬公司、到職日）不能隱藏。</div>
     <div id="tplFields"></div>
     <div class="ecFoot"><button class="act teal" onclick="saveTplCard()">儲存欄位設定</button><button class="act ghost" onclick="resetTplCard()">恢復預設</button></div>
   </div>
   <div class="card">
-    <h2 style="font-size:15px">B｜自訂欄位</h2>
+    <h2 style="font-size:15px">自訂欄位</h2>
     <div class="sub">補充公司需要、系統原本沒有的欄位。標記「管制」的欄位只存在管制資料中，只有人事看得到。刪除欄位不會刪掉已填的資料。</div>
     <div id="tplCustom"></div>
     <div class="ecActs" style="margin-top:10px"><button class="act ghost" onclick="tplAddCustom()">＋ 新增欄位</button><button class="act ghost" onclick="tplSuggest()">套用人事流程建議欄位</button></div>
     <div class="ecFoot"><button class="act teal" onclick="saveTplCard()">儲存欄位設定</button></div>
   </div>
   <div class="card">
-    <h2 style="font-size:15px">D｜在職評分點數</h2>
+    <h2 style="font-size:15px">在職評分點數</h2>
     <div class="sub">每個事件類別的點數（整數）。新增類別需先由董事長核定，這裡只調整既有類別。</div>
     <div id="tplPoints"></div>
     <div class="ecFoot"><button class="act teal" onclick="saveTplPoints()">儲存點數表</button><button class="act ghost" onclick="resetTplPoints()">恢復預設</button></div>
   </div>
   <div class="card">
-    <h2 style="font-size:15px">C｜選項清單</h2>
+    <h2 style="font-size:15px">選項清單</h2>
     <div class="sub">下拉選單與簽收清單的選項，一行一個。</div>
     <div id="tplOpts"></div>
     <div class="ecFoot"><button class="act teal" onclick="saveTplOpts()">儲存選項清單</button><button class="act ghost" onclick="resetTplOpts()">恢復預設</button></div>
@@ -1356,6 +1356,8 @@ function refreshAll(){ return srv('dashboard', {}).then(d => { D = d; renderAll(
 // ---------- A｜員工資料頁（人事、發起人） ----------
 // 人事與發起人（最高權限）可見員工資料與管制資料
 function isHR(){ return D.role === '人事' || D.role === '發起人'; }
+function isPersonnel(){ return D.role === '人事'; }
+function isCardViewer(){ return D.role === '人事' || D.role === '專案經理'; }
 let CARD = null;
 let ANOM = [];
 // ---------- A｜員工資料頁（人事、發起人） ----------
@@ -1447,8 +1449,8 @@ function ecardHtml(sec, si, miss){
   const isEdit = !!EDIT[si];
   const hasSens = flatCard([sec]).some(x => x.s);
   const acts = isEdit ? '' :
-    (hasSens ? `<button class="act ghost" onclick="toggleReveal(${si})">${REVEAL[si] ? '隱藏個資' : '顯示個資'}</button>` : '') +
-    `<button class="act ghost" onclick="toggleEdit(${si})">${ico('edit')}編輯</button>`;
+    (hasSens && isPersonnel() ? `<button class="act ghost" onclick="toggleReveal(${si})">${REVEAL[si] ? '隱藏個資' : '顯示個資'}</button>` : '') +
+    (isPersonnel() ? `<button class="act ghost" onclick="toggleEdit(${si})">${ico('edit')}編輯</button>` : '');
   return `<div class="ecard">
     <div class="ecHead"><div class="ecTitle">${ico(SEC_ICONS[si])}${esc(SEC_NAMES[si])}</div><div class="ecActs">${acts}</div></div>
     ${isEdit ? editBody(sec, si, miss) : viewBody(sec, si)}
@@ -1465,14 +1467,14 @@ function renderCard(){
     <div class="epTop">
       <div class="epTitle">員工資料</div>
       <div class="ecActs">
-        <button class="act teal" onclick="toggleEditAll()">${ico('edit')}編輯資料</button>
+        ${isPersonnel() ? `<button class="act teal" onclick="toggleEditAll()">${ico('edit')}編輯資料</button>` : ''}
         <button class="act ghost" ${ok ? '' : 'disabled'} onclick="printCard()">${ico('printer')}列印資料</button>
       </div>
     </div>
     ${ok ? '' : `<div class="anomBanner">還有 ${miss.size} 項資料待補，補齊後才能列印或匯出。</div>`}
     <div class="hero">
       <div class="photoBox">${CARD.photo ? `<img src="${CARD.photo}" alt="${esc(name)}">` : DEFAULT_AVATAR}
-        <button class="camBtn" title="上傳或更換照片" onclick="pickPhoto()">${ico('camera')}</button>
+        ${isPersonnel() ? `<button class="camBtn" title="上傳或更換照片" onclick="pickPhoto()">${ico('camera')}</button>` : ''}
       </div>
       <input type="file" id="photoFile" accept="image/*" style="display:none" onchange="pickedPhoto(this)">
       <div class="heroInfo">
@@ -1489,7 +1491,7 @@ function renderCard(){
       <span class="grow"></span>
       <button class="act ghost" onclick="openLogs()">查看異動紀錄</button>
       <button class="act ghost" onclick="openSign('${ja(CARD.id)}')">物品簽收單</button>
-      <button class="act ghost" ${ok ? '' : 'disabled'} onclick="exportCardXlsx()">匯出 Excel</button>
+      ${isPersonnel() ? `<button class="act ghost" ${ok ? '' : 'disabled'} onclick="exportCardXlsx()">匯出 Excel</button>` : ''}
       <button class="act" ${ok ? '' : 'disabled'} onclick="printCard()">${ico('printer')}列印員工資料</button>
       <button class="act ghost" onclick="closeCard()">回到主頁</button>
     </div>`;
@@ -1786,7 +1788,7 @@ function renderOnb(){
       <select id="co-${esc(o.id)}"><option value="">事業體</option><option value="TC">太綺水電 TC</option></select>
       <input type="date" id="hd-${esc(o.id)}">
       <button class="act" onclick="confirmOnb('${ja(o.id)}')">人事確認</button>` : '';
-    const card = isHR() ? ` <button class="act ghost" onclick="loadCard('${ja(o.id)}')">資料卡</button>` : '';
+    const card = isCardViewer() ? ` <button class="act ghost" onclick="loadCard('${ja(o.id)}')">資料卡</button>` : '';
     return `<tr><td>${esc(o['姓名'])}</td><td>${co ? esc((D.ceilings[co] || {}).name || co) : '—'}</td><td>${esc(o['到職日'] || '—')}</td>
       <td>${esc(seniorityOf(o['到職日']))}</td><td>${esc(o.grade || '—')}</td>
       <td><span class="pill ${pill}">${esc(st)}</span></td><td>${esc(o['員工編號'] || '—')}</td><td>${form}${card}</td></tr>`;
