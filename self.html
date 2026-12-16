@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>員工資料填寫</title>
+<style>
+  body{margin:0;font-family:system-ui,"Noto Sans TC","Microsoft JhengHei",sans-serif;background:#F4F6FA;color:#1E2D45;font-size:15px;line-height:1.6}
+  header{background:#1B3A5C;color:#fff;padding:16px 18px}
+  header h1{margin:0;font-size:18px}
+  header p{margin:4px 0 0;font-size:12px;opacity:.85}
+  main{max-width:640px;margin:0 auto;padding:14px}
+  .card{background:#fff;border:1px solid #DDE3EE;border-radius:12px;padding:16px;margin-bottom:12px}
+  .card h2{font-size:15px;margin:0 0 8px;color:#1B3A5C;border-left:4px solid #2BB3A3;padding-left:8px}
+  .note{font-size:12px;color:#6B7A90;margin:0 0 8px}
+  label{display:block;font-size:13px;margin:12px 0 4px;color:#4A5A72}
+  .req{color:#D64545;margin-left:3px}
+  input,select,textarea{width:100%;box-sizing:border-box;padding:10px;border:1px solid #C5CEDC;border-radius:8px;font:inherit;background:#fff}
+  textarea{min-height:72px}
+  .hide{display:none}
+  button{font:inherit;border:0;border-radius:10px;padding:12px 18px;background:#1B3A5C;color:#fff;cursor:pointer;width:100%}
+  button:disabled{opacity:.5;cursor:default}
+  .docRow{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #EEF1F6;padding:9px 0}
+  .docRow:last-child{border-bottom:0}
+  .pill{font-size:12px;border-radius:999px;padding:2px 9px;background:#FBEBD0;color:#8A5A00;white-space:nowrap}
+  .pill.ok{background:#E6F7F4;color:#127A6E}
+  .file{width:auto;font-size:13px}
+  .msg{padding:18px;border-radius:12px;background:#fff;border:1px solid #DDE3EE;text-align:center}
+  .err{color:#B42318;font-size:13px;margin:10px 0 0;white-space:pre-wrap}
+  .okmsg{color:#127A6E;font-size:13px;margin:10px 0 0}
+</style>
+</head>
+<body>
+<header>
+  <h1>員工資料填寫</h1>
+  <p>不需登入。請依實際資料填寫，送出後由人事確認。此連結僅供您本人使用，請勿轉傳。</p>
+</header>
+<main>
+  <div id="app"><div class="msg">載入中…</div></div>
+</main>
+<script>
+const API_URL = 'https://script.google.com/macros/s/AKfycbwU5t28_z_stUQODF_a5HOcNFZhyqq8FP6DQP8Z-YDtjcoN-XBIx2tM8A2SGeXAGa_yyA/exec';
+const TOKEN = new URLSearchParams(location.search).get('t') || '';
+const MAX_BYTES = 10 * 1024 * 1024;
+let STATE = null;
+const VALS = {};
+
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+async function srv(action, args){
+  const res = await fetch(API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action, args: Object.assign({}, args || {}) })
+  });
+  const data = await res.json();
+  if (data.ok) return data.result;
+  throw new Error(data.error || '系統錯誤，請稍後再試');
+}
+
+function showMsg(text){
+  document.getElementById('app').innerHTML = `<div class="msg">${esc(text)}</div>`;
+}
+
+function fieldHtml(x){
+  const v = VALS[x.k] == null ? '' : VALS[x.k];
+  const req = x.req ? '<span class="req">*</span>' : '';
+  const cond = x.c ? ` data-ck="${esc(x.c.k)}" data-cv="${esc(x.c.v)}"` : '';
+  let input;
+  if (x.t === 'select') {
+    input = `<select data-k="${esc(x.k)}"><option value="">請選擇</option>` +
+      (x.opts || []).map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('') + '</select>';
+  } else if (x.t === 'area') {
+    input = `<textarea data-k="${esc(x.k)}">${esc(v)}</textarea>`;
+  } else {
+    const type = { date: 'date', num: 'number', email: 'email', phone: 'tel' }[x.t] || 'text';
+    input = `<input type="${type}" data-k="${esc(x.k)}" value="${esc(v)}">`;
+  }
+  return `<div class="fld"${cond}><label>${esc(x.l)}${req}</label>${input}</div>`;
+}
+
+function render(){
+  const sections = STATE.sections.map(sec => `
+    <div class="card"><h2>${esc(sec.t || '')}</h2>
+      ${sec.rows.map(row => row.map(fieldHtml).join('')).join('')}
+    </div>`).join('');
+  const submitted = STATE.status === '待審核'
+    ? `<div class="okmsg">您已於 ${esc((STATE.submittedAt || '').slice(0, 16).replace('T', ' '))} 送出，人事審核中。如需修改，可再次送出（會覆蓋前一次）。</div>` : '';
+  const docs = STATE.docs.length ? STATE.docs.map(d => `
+    <div class="docRow">
+      <div>${esc(d.name)}</div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <span class="pill ${d.uploaded ? 'ok' : ''}">${d.uploaded ? '已上傳' : '未上傳'}</span>
+        <input class="file" type="file" accept=".jpg,.jpeg,.png,.pdf" data-doc="${esc(d.name)}">
+      </div>
+    </div>`).join('') : '<div class="note">人事尚未設定需上傳的文件。</div>';
+  document.getElementById('app').innerHTML = `
+    ${sections}
+    <div class="card"><h2>入職文件（上傳）</h2>
+      <p class="note">請上傳清晰的照片或掃描檔（JPG、PNG 或 PDF，單檔 10MB 以內）。上傳後立即保存，不需等待送出。</p>
+      ${docs}
+    </div>
+    <div class="card">
+      <button id="subBtn" onclick="submitForm()">送出資料</button>
+      <div id="formErr"></div>
+      ${submitted}
+    </div>`;
+  syncCond();
+}
+
+// 條件顯示：只顯示符合條件的欄位
+function syncCond(){
+  document.querySelectorAll('[data-ck]').forEach(el => {
+    el.classList.toggle('hide', VALS[el.dataset.ck] !== el.dataset.cv);
+  });
+}
+
+function setErr(t){ const el = document.getElementById('formErr'); if (el) el.innerHTML = t ? `<div class="err">${esc(t)}</div>` : ''; }
+
+async function submitForm(){
+  const btn = document.getElementById('subBtn');
+  btn.disabled = true; setErr('');
+  // 只送出目前可見的欄位，隱藏欄位的舊值不送
+  const payload = {};
+  STATE.sections.forEach(sec => sec.rows.forEach(row => row.forEach(x => {
+    if (!x.c || VALS[x.c.k] === x.c.v) payload[x.k] = VALS[x.k] || '';
+  })));
+  try {
+    await srv('selfSubmit', { token: TOKEN, values: payload });
+    await load();
+    window.scrollTo(0, 0);
+  } catch (e) {
+    setErr(e.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function readFile(file){
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(',')[1] || '');
+    r.onerror = () => reject(new Error('讀取檔案失敗'));
+    r.readAsDataURL(file);
+  });
+}
+
+async function uploadDoc(input){
+  const file = input.files && input.files[0];
+  const name = input.dataset.doc;
+  input.value = '';
+  if (!file) return;
+  if (file.size > MAX_BYTES) { alert('檔案超過 10MB，請縮小後再上傳'); return; }
+  try {
+    const b64 = await readFile(file);
+    await srv('selfDocUpload', { token: TOKEN, name, b64, fileName: file.name });
+    await load();
+  } catch (e) { alert(e.message); }
+}
+
+async function load(){
+  if (!TOKEN) { showMsg('連結不完整，請向人事索取新的連結。'); return; }
+  try {
+    STATE = await srv('selfGet', { token: TOKEN });
+    // 只保留表單欄位的既有值為空白：員工從空白表單開始填寫
+    render();
+  } catch (e) {
+    showMsg(e.message);
+  }
+}
+
+document.getElementById('app').addEventListener('input', e => {
+  const k = e.target.dataset.k;
+  if (k) { VALS[k] = e.target.value; syncCond(); }
+});
+document.getElementById('app').addEventListener('change', e => {
+  if (e.target.dataset.k) { VALS[e.target.dataset.k] = e.target.value; syncCond(); }
+  if (e.target.dataset.doc) uploadDoc(e.target);
+});
+
+load();
+</script>
+</body>
+</html>
