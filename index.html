@@ -270,6 +270,13 @@
   .cfgrid .f { display:block; font-size:12px; color:var(--mute); margin-bottom:4px; }
   @media (max-width:560px) { .frow { grid-template-columns:1fr; } .frow .fh { grid-column:1; } .ptrow { grid-template-columns:1fr 110px; } }
 
+.xcard { background:#fff; border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin-top:14px; box-shadow:var(--shadow); }
+  .xtitle { font-weight:600; color:var(--navBg); font-size:15px; margin-bottom:10px; }
+  .docRow { display:grid; grid-template-columns:1fr auto auto; gap:12px; align-items:center; padding:10px 0; border-bottom:1px solid var(--line); }
+  .docRow:last-child { border-bottom:0; }
+  .docName { font-weight:500; font-size:14px; }
+  .docActs { display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:flex-end; }
+  @media (max-width:640px) { .docRow { grid-template-columns:1fr; } .docActs { justify-content:flex-start; } }
 </style>
 </head>
 <body>
@@ -1485,6 +1492,7 @@ function renderCard(){
       </div>
     </div>
     <div class="ecGrid">${CARD.sections.map((sec, si) => ecardHtml(sec, si, miss)).join('')}</div>
+    <div id="cardExtra">${extraHtml()}</div>
     <div class="epFoot">
       <span>${ico('clock')}資料最後更新：${esc(fmtTime(CARD.updatedAt))}</span>
       <span>最後更新人員：${esc(CARD.updatedBy || '—')}</span>
@@ -1518,6 +1526,7 @@ function refreshCard(keepSi){
   CARD.sections.forEach((sec, i) => { if (EDIT[i] && i !== keepSi) flatCard([sec]).forEach(x => { keep[x.k] = CARD.fields[x.k]; }); });
   return srv('cardData', { id: CARD.id }).then(c => {
     Object.assign(c.fields, keep);
+    c.docs = CARD.docs; c.hist = CARD.hist;
     CARD = c;
     renderCard();
   });
@@ -1525,8 +1534,88 @@ function refreshCard(keepSi){
 function loadCard(idE){
   const id = dj(idE);
   EDIT = {}; REVEAL = {};
-  srv('cardData', { id: id }).then(c => { CARD = c; renderCard(); showOnbPane('pCard'); }).catch(e => alert(e.message));
+  srv('cardData', { id: id }).then(c => { CARD = c; renderCard(); showOnbPane('pCard'); loadCardExtra(); }).catch(e => alert(e.message));
 }
+// ---------- 資料卡歷程：入職文件、薪資與異動、獎懲與事件、離職紀錄 ----------
+function extraCard(title, body){ return `<div class="xcard"><div class="xtitle">${title}</div>${body}</div>`; }
+function extraHtml(){
+  const id = ja(CARD.id);
+  const docs = CARD.docs;
+  const docBody = docs === undefined ? '<div class="sub">載入中…</div>' : docs === null ? '<div class="sub">此角色無入職文件檢視權限</div>' : (docs.length ? docs.map(d => `
+    <div class="docRow">
+      <div><div class="docName">${esc(d.name)}${d.sens ? ' <span class="pill info">管制</span>' : ''}</div>
+        <div class="sub" style="margin:2px 0 0">${d.uploaded ? esc(d.fileName || '已上傳') + ' · ' + esc(fmtTime(d.at)) + ' · ' + esc(d.by) : '尚未上傳'}</div></div>
+      <div>${d.uploaded ? '<span class="pill ok">已上傳</span>' : '<span class="pill warn">未上傳</span>'}</div>
+      <div class="docActs">
+        ${d.uploaded && d.canView ? `<button class="act ghost" onclick="viewDoc('${id}','${ja(d.name)}')">檢視</button>` : (d.uploaded ? '<span class="sub">管制文件，僅人事可檢視</span>' : '')}
+        <label class="act ghost" style="cursor:pointer">上傳<input type="file" accept=".jpg,.jpeg,.png,.pdf" style="display:none" onchange="uploadDoc('${id}','${ja(d.name)}',this)"></label>
+      </div></div>`).join('') : '<div class="sub">此公司尚未設定入職文件</div>');
+  const h = CARD.hist;
+  let compBody;
+  if (!h) compBody = '<div class="sub">載入中…</div>';
+  else if (!h.compAllowed) compBody = '<div class="sub">此角色無薪資檢視權限</div>';
+  else if (h.compLocked) compBody = `<div class="sub">薪資歷程需先通過二次密碼 <button class="act ghost" onclick="unlockCardComp()">輸入二次密碼</button></div>`;
+  else compBody = h.comp.length ? `<table><thead><tr><th>職等</th><th>年資本俸</th><th>工資小計</th><th>合計</th><th>狀態</th><th>簽回時間</th></tr></thead><tbody>` +
+    h.comp.slice().reverse().map(c => `<tr><td>${esc(c.grade)}</td><td>${Number(c.base || 0).toLocaleString()}</td><td>${Number(c.fixed).toLocaleString()}</td><td>${Number(c.total || 0).toLocaleString()}</td>
+      <td><span class="pill ${c.status === '現行有效' ? 'ok' : (c.status.startsWith('草案') ? 'warn' : 'info')}">${esc(c.status)}</span></td><td>${esc(c.signedAt ? fmtTime(c.signedAt) : '—')}</td></tr>`).join('') + '</tbody></table>'
+    : '<div class="sub">尚無薪資紀錄</div>';
+  const salaryBtn = h && h.compAllowed ? `<div style="margin-top:10px"><button class="act ghost" onclick="goCompFor('${esc(CARD.fields.empNo || '')}')">前往薪資試算（調薪）</button></div>` : '';
+  let evBody;
+  if (!h) evBody = '<div class="sub">載入中…</div>';
+  else evBody = h.events.length ? `<table><thead><tr><th>事件日期</th><th>類型</th><th>事實</th><th>狀態</th><th>點數</th></tr></thead><tbody>` +
+    h.events.slice().reverse().map(e => `<tr><td>${esc(e.date || '—')}</td><td>${esc(e.type)}</td><td>${esc(e.facts)}</td><td><span class="pill ${e.status === '已核定' ? 'ok' : (e.status === '待核定' ? 'warn' : 'bad')}">${esc(e.status)}</span></td><td>${e.points === null ? '（隱藏）' : (e.points > 0 ? '+' : '') + e.points}</td></tr>`).join('') + '</tbody></table>'
+    : '<div class="sub">尚無獎懲或在職事件</div>';
+  let offBody;
+  if (!h) offBody = '<div class="sub">載入中…</div>';
+  else offBody = h.offs.length ? `<table><thead><tr><th>離職類型</th><th>生效日</th><th>狀態</th></tr></thead><tbody>` +
+    h.offs.map(f => `<tr><td>${esc(f.type)}</td><td>${esc(f.date)}</td><td>${esc(f.status)}</td></tr>`).join('') + '</tbody></table>'
+    : '<div class="sub">尚無離職紀錄</div>';
+  return extraCard('入職文件（上傳）', `<div class="sub" style="margin-bottom:6px">依物品簽收單的文件清單上傳；上傳後簽收單的「已繳交」自動勾選。</div>${docBody}`)
+    + extraCard('薪資與異動歷程', compBody + salaryBtn)
+    + extraCard('獎懲與在職事件歷程', evBody)
+    + extraCard('離職紀錄', offBody);
+}
+function loadCardExtra(){
+  if (!CARD) return;
+  const id = CARD.id;
+  srv('docList', { id }).catch(() => null).then(d => {
+    if (!CARD || CARD.id !== id) return;
+    CARD.docs = d;
+    return srv('cardHistory', { id }).catch(() => ({ compAllowed: false, events: [], offs: [] })).then(h => {
+      if (!CARD || CARD.id !== id) return;
+      CARD.hist = h; renderCard();
+    });
+  });
+}
+function uploadDoc(idE, nameE, input){
+  const file = input.files && input.files[0];
+  input.value = '';
+  if (!file) return;
+  if (file.size > 10 * 1024 * 1024) { alert('檔案超過 10MB，請縮小後再上傳'); return; }
+  const reader = new FileReader();
+  reader.onload = () => {
+    const b64 = String(reader.result).split(',')[1] || '';
+    srv('docUpload', { id: dj(idE), name: dj(nameE), b64, fileName: file.name })
+      .then(() => { toast('文件已上傳'); loadCardExtra(); })
+      .catch(e => alert(e.message));
+  };
+  reader.readAsDataURL(file);
+}
+function viewDoc(idE, nameE){
+  srv('docGet', { id: dj(idE), name: dj(nameE) }).then(r =>
+    fetch(r.dataUrl).then(x => x.blob()).then(b => window.open(URL.createObjectURL(b), '_blank'))
+  ).catch(e => alert(e.message));
+}
+function unlockCardComp(){
+  const pw = prompt('請輸入二次密碼（解鎖 15 分鐘）');
+  if (!pw) return;
+  srv('unlockSecond', { pw }).then(() => loadCardExtra()).catch(e => alert(e.message));
+}
+function goCompFor(empNo){
+  goTab('comp');
+  setTimeout(() => { const el = document.getElementById('sEmp'); if (el) el.value = empNo; }, 60);
+}
+
 function closeCard(){ CARD = null; EDIT = {}; REVEAL = {}; showOnbPane('pHome'); }
 function saveSection(si){
   const sec = CARD.sections[si];
