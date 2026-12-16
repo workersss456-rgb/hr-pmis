@@ -191,6 +191,10 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbwU5t28_z_stUQODF_a5HOc
 const WEEK = ['日','一','二','三','四','五','六'];
 const CAT = {A:'A 入職', B:'B 薪資', C:'C 在職事件', D:'D 離職'};
 const FORBIDDEN_UI = ['不符預期','仍有落差','能力不足','表現不佳'];
+// 輸出到 HTML 內容前一律 esc()；放進 onclick 字串前一律 ja()，函式內再用 dj() 還原
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ja = v => encodeURIComponent(String(v == null ? '' : v)).replace(/'/g, '%27');
+const dj = s => decodeURIComponent(String(s));
 let D = { email:'', role:null, ceilings:{}, secOk:false, onboard:[], comp:null, events:[], offs:[], emp:[], certs:[], audit:[] };
 
 let ID_TOKEN = '';
@@ -293,7 +297,7 @@ function renderHome(){
       return {name:e['姓名'], md:e['生日(MM-DD)'], days:Math.round((next-today)/86400000)};
     }).filter(x=>x && x.days<=14).sort((a,b)=>a.days-b.days);
     document.getElementById('bdayList').innerHTML = items.length
-      ? items.map(x=>`<div>🎂 ${x.name}　${x.md}　${x.days===0?'<span class="pill ok">今天</span>':`還有 ${x.days} 天`}</div>`).join('<br>')
+      ? items.map(x=>`<div>🎂 ${esc(x.name)}　${esc(x.md)}　${x.days===0?'<span class="pill ok">今天</span>':`還有 ${x.days} 天`}</div>`).join('<br>')
       : '<div class="sub">未來 14 天沒有生日</div>';
   }
   renderCerts(today);
@@ -319,7 +323,7 @@ function renderCerts(today){
     return {who:c['姓名'], name:c['證照名稱'], exp:c['到期日(YYYY-MM-DD)'], days, stage:certStage(days)};
   }).filter(x=>x.stage && (f==='all' || x.stage.label===f)).sort((a,b)=>a.days-b.days);
   el.innerHTML = rows.length
-    ? rows.map(x=>`<div>${x.who}　${x.name}　<span class="sub">到期 ${x.exp}</span>　<span class="pill ${x.stage.cls}">${x.stage.label}</span></div>`).join('<br>')
+    ? rows.map(x=>`<div>${esc(x.who)}　${esc(x.name)}　<span class="sub">到期 ${esc(x.exp)}</span>　<span class="pill ${x.stage.cls}">${x.stage.label}</span></div>`).join('<br>')
     : '<div class="sub">目前沒有需要提醒的證照</div>';
 }
 
@@ -346,7 +350,7 @@ function renderTodo(){
   const f = document.getElementById('todoFilter').value;
   const rows = openTodos().filter(x=>f==='all'||x.cat===f);
   document.getElementById('todoBody').innerHTML = rows.map(x=>
-    `<tr><td>${CAT[x.cat]}</td><td>${x.name}</td><td>${x.text}</td><td><span class="pill warn">${x.st}</span></td>
+    `<tr><td>${CAT[x.cat]}</td><td>${esc(x.name)}</td><td>${esc(x.text)}</td><td><span class="pill warn">${x.st}</span></td>
      <td><button class="act ghost" onclick="goTab('${x.tab}')">前往處理</button></td></tr>`).join('')
     || '<tr><td colspan="5" class="sub">目前沒有未結案的待辦</td></tr>';
 }
@@ -360,24 +364,25 @@ function renderOnb(){
     const pill = st==='已配號'||st==='已結案' ? 'ok' : 'warn';
     const co = o['事業體'];
     const form = st==='待確認' ? `
-      <select id="co-${o.id}"><option value="">事業體</option><option value="TC">太綺水電 TC</option><option value="BJ">匠人本紀 BJ</option></select>
-      <input type="date" id="hd-${o.id}">
-      <button class="act" onclick="confirmOnb('${o.id}')">人事確認</button>` : '';
-    return `<tr><td>${o['姓名']}</td><td>${co?((D.ceilings[co]||{}).name||co):'—'}</td><td>${o['到職日']||'—'}</td>
-      <td><span class="pill ${pill}">${st}</span></td><td>${o['員工編號']||'—'}</td><td>${form}</td></tr>`;
+      <select id="co-${esc(o.id)}"><option value="">事業體</option><option value="TC">太綺水電 TC</option><option value="BJ">匠人本紀 BJ</option></select>
+      <input type="date" id="hd-${esc(o.id)}">
+      <button class="act" onclick="confirmOnb('${ja(o.id)}')">人事確認</button>` : '';
+    return `<tr><td>${esc(o['姓名'])}</td><td>${co?esc((D.ceilings[co]||{}).name||co):'—'}</td><td>${esc(o['到職日']||'—')}</td>
+      <td><span class="pill ${pill}">${esc(st)}</span></td><td>${esc(o['員工編號']||'—')}</td><td>${form}</td></tr>`;
   }).join('');
   document.getElementById('onbSign').innerHTML = list.filter(o=>o['狀態']==='已配號').map(o=>
-    `<div class="card"><strong>${o['姓名']}（${o['員工編號']}）</strong>　勾選物品：${String(o['物品']||'').split('、').map(a=>`<label><input type="checkbox"> ${a}</label>`).join(' ')}
+    `<div class="card"><strong>${esc(o['姓名'])}（${esc(o['員工編號'])}）</strong>　勾選物品：${String(o['物品']||'').split('、').map(a=>`<label><input type="checkbox"> ${esc(a)}</label>`).join(' ')}
      <button class="act ghost" onclick="alert('列印預覽：紀錄編號與簽名欄於正式版產生（尚未實作）')">列印預覽</button>
-     <button class="act" onclick="closeOnb('${o.id}')">簽收完成（結案）</button></div>`).join('') || '<div class="sub">尚無待簽收的員工</div>';
+     <button class="act" onclick="closeOnb('${ja(o.id)}')">簽收完成（結案）</button></div>`).join('') || '<div class="sub">尚無待簽收的員工</div>';
 }
-function confirmOnb(id){
+function confirmOnb(idE){
+  const id = dj(idE);
   const co = document.getElementById('co-'+id).value;
   const hd = document.getElementById('hd-'+id).value;
   if (!co || !hd){ alert('請選事業體與到職日'); return; }
   act('onboardConfirm', {id, co, hireDate:hd});
 }
-function closeOnb(id){ act('onboardClose', {id}); }
+function closeOnb(idE){ act('onboardClose', {id: dj(idE)}); }
 
 // ---------- B 薪資（二次密碼由後端驗證） ----------
 function renderComp(){
@@ -394,11 +399,11 @@ function renderComp(){
     const ceil = (D.ceilings[c['事業體']]||{ceiling:{}}).ceiling[c['職等']];
     const over = Number(c['薪資']) > ceil;
     const isDraft = String(c['狀態']).startsWith('草案');
-    const btn = isDraft ? `<input id="at-${c.id}" placeholder="附件 Drive ID">
-      <button class="act" onclick="signComp('${c.id}')">標記紙本已簽回</button>` : '—';
-    return `<tr><td>${c['員工編號']}</td><td>${(D.ceilings[c['事業體']]||{}).name||c['事業體']}</td><td>${c['職等']} / ${Number(c['薪資']).toLocaleString()}</td>
+    const btn = isDraft ? `<input id="at-${esc(c.id)}" placeholder="附件 Drive ID">
+      <button class="act" onclick="signComp('${ja(c.id)}')">標記紙本已簽回</button>` : '—';
+    return `<tr><td>${esc(c['員工編號'])}</td><td>${esc((D.ceilings[c['事業體']]||{}).name||c['事業體'])}</td><td>${esc(c['職等'])} / ${Number(c['薪資']).toLocaleString()}</td>
       <td>${ceil?ceil.toLocaleString():'—'} ${over?'<span class="pill bad">超過天花板</span>':''}</td>
-      <td><span class="pill ${isDraft?'warn':'ok'}">${c['狀態']}</span></td><td>${c['附件DriveID']||'—'}</td><td>${btn}</td></tr>`;
+      <td><span class="pill ${isDraft?'warn':'ok'}">${esc(c['狀態'])}</span></td><td>${esc(c['附件DriveID']||'—')}</td><td>${btn}</td></tr>`;
   }).join('');
 }
 function unlockComp(){
@@ -406,7 +411,8 @@ function unlockComp(){
   srv('unlockSecond', {pw}).then(()=>{ document.getElementById('pwErr').textContent=''; refresh(); })
     .catch(e=>{ document.getElementById('pwErr').textContent = e.message; });
 }
-function signComp(id){
+function signComp(idE){
+  const id = dj(idE);
   const a = document.getElementById('at-'+id).value.trim();
   if (!a){ alert('必須填入已簽回附件的 Drive 檔案 ID'); return; }
   act('compSign', {id, attachmentId:a});
@@ -428,7 +434,7 @@ function submitEvent(){
     if (r) { document.getElementById('evFacts').value=''; document.getElementById('evLeave').checked=false; }
   });
 }
-function decideEvent(id, a){ act('eventDecide', {id, act:a}); }
+function decideEvent(idE, a){ act('eventDecide', {id: dj(idE), act:a}); }
 function renderEvents(){
   const el = document.getElementById('evBody');
   if (!D.events) { el.innerHTML='<tr><td colspan="6" class="sub">此角色無在職事件權限</td></tr>'; return; }
@@ -438,11 +444,11 @@ function renderEvents(){
     const st = e['狀態'];
     const cls = st==='已核定'?'ok':(st==='待核定'?'warn':'bad');
     const btns = (!emp && canDecide && (st==='待核定'||st==='申訴中')) ?
-      `<button class="act" onclick="decideEvent('${e.id}','approve')">核定</button>
-       ${st==='待核定'?`<button class="act ghost" onclick="decideEvent('${e.id}','appeal')">轉申訴</button>`:''}
-       <button class="act ghost" onclick="decideEvent('${e.id}','revoke')">撤銷</button>` : '';
+      `<button class="act" onclick="decideEvent('${ja(e.id)}','approve')">核定</button>
+       ${st==='待核定'?`<button class="act ghost" onclick="decideEvent('${ja(e.id)}','appeal')">轉申訴</button>`:''}
+       <button class="act ghost" onclick="decideEvent('${ja(e.id)}','revoke')">撤銷</button>` : '';
     const pts = e['點數'];
-    return `<tr><td>${e['員工編號']}</td><td>${e['類型']}</td><td>${e['事實']}</td><td><span class="pill ${cls}">${st}</span></td>
+    return `<tr><td>${esc(e['員工編號'])}</td><td>${esc(e['類型'])}</td><td>${esc(e['事實'])}</td><td><span class="pill ${cls}">${esc(st)}</span></td>
       <td>${emp||pts===null?'（隱藏）':(pts>0?'+':'')+pts}</td><td>${btns}</td></tr>`;
   }).join('');
 }
@@ -457,23 +463,23 @@ function renderOff(){
     const sup = f['主管交接']===true || String(f['主管交接']).toUpperCase()==='TRUE';
     const open = f['狀態']==='待確認離職';
     const canClose = open && missing.length===0 && sup && D.role==='人事';
-    return `<tr><td>${f['員工編號']}</td><td>${f['離職類型']}</td><td>${f['生效日']}</td>
-      <td><span class="pill ${open?'warn':'ok'}">${f['狀態']}</span></td>
-      <td>${items.length? (missing.length? missing.map(m=>`<label><input type="checkbox" ${open?'':'disabled'} onchange="retItem('${f.id}','${m.n}',this.checked)"> ${m.n}</label>`).join('<br>') : '已全數回收') : '—'}</td>
-      <td><label><input type="checkbox" ${sup?'checked':''} ${open?'':'disabled'} onchange="supOk('${f.id}',this.checked)"> 已交接</label></td>
-      <td><button class="act" ${canClose?'':'disabled'} onclick="closeOff('${f.id}')">確認離職結案</button></td></tr>`;
+    return `<tr><td>${esc(f['員工編號'])}</td><td>${esc(f['離職類型'])}</td><td>${esc(f['生效日'])}</td>
+      <td><span class="pill ${open?'warn':'ok'}">${esc(f['狀態'])}</span></td>
+      <td>${items.length? (missing.length? missing.map(m=>`<label><input type="checkbox" ${open?'':'disabled'} onchange="retItem('${ja(f.id)}','${ja(m.n)}',this.checked)"> ${esc(m.n)}</label>`).join('<br>') : '已全數回收') : '—'}</td>
+      <td><label><input type="checkbox" ${sup?'checked':''} ${open?'':'disabled'} onchange="supOk('${ja(f.id)}',this.checked)"> 已交接</label></td>
+      <td><button class="act" ${canClose?'':'disabled'} onclick="closeOff('${ja(f.id)}')">確認離職結案</button></td></tr>`;
   }).join('');
 }
-function retItem(id, name, v){ act('offboardUpdate', {id, itemName:name, ret:v}); }
-function supOk(id, v){ act('offboardUpdate', {id, supervisorOk:v}); }
-function closeOff(id){ act('offboardClose', {id}); }
+function retItem(idE, nameE, v){ act('offboardUpdate', {id: dj(idE), itemName: dj(nameE), ret:v}); }
+function supOk(idE, v){ act('offboardUpdate', {id: dj(idE), supervisorOk:v}); }
+function closeOff(idE){ act('offboardClose', {id: dj(idE)}); }
 
 // ---------- E 稽核 ----------
 function renderAudit(){
   const el = document.getElementById('auditBody');
   if (!D.audit) { el.innerHTML='<tr><td colspan="5" class="sub">此角色無稽核權限</td></tr>'; return; }
   el.innerHTML = D.audit.map(r=>
-    `<tr><td>${r['序號']}</td><td>${r['時間']}</td><td>${r['操作人']}</td><td>${r['動作']}</td><td class="hash">${String(r['雜湊']).slice(0,16)}…</td></tr>`).join('')
+    `<tr><td>${esc(r['序號'])}</td><td>${esc(r['時間'])}</td><td>${esc(r['操作人'])}</td><td>${esc(r['動作'])}</td><td class="hash">${esc(String(r['雜湊']).slice(0,16))}…</td></tr>`).join('')
     || '<tr><td colspan="5">尚無紀錄</td></tr>';
 }
 function verifyChain(){
@@ -481,7 +487,7 @@ function verifyChain(){
     document.getElementById('verifyMsg').innerHTML = r.ok
       ? `<span class="pill ok">驗證通過（${r.count} 列）</span>`
       : `<span class="pill bad">第 ${r.badSeq} 列不符，鏈已被改動</span>`;
-  }).catch(e=>{ document.getElementById('verifyMsg').innerHTML = `<span class="pill bad">${e.message}</span>`; });
+  }).catch(e=>{ document.getElementById('verifyMsg').innerHTML = `<span class="pill bad">${esc(e.message)}</span>`; });
 }
 
 // ---------- 啟動 ----------
