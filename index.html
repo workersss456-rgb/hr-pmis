@@ -234,6 +234,7 @@
     <span class="navSoon" data-ico="userplus">招募管理</span>
     <span class="navSoon" data-ico="chart">報表中心</span>
     <div class="navGroup">管理</div>
+    <button data-tab="tpl" id="navTpl" data-ico="file" style="display:none">表單模板</button>
     <button data-tab="settings" id="navSettings" data-ico="gear" style="display:none">系統設定</button>
   </nav>
 </aside>
@@ -434,6 +435,30 @@
 </section>
 
 <!-- ============ 系統設定（僅發起人） ============ -->
+<section id="tpl">
+  <h2>表單模板</h2>
+  <div class="sub">各階段的欄位名稱、必填、顯示與選項，由人事在這裡調整。儲存後立即套用到入職表單、員工資料卡與列印版面。隱藏欄位的既有資料仍保留，不會被刪除。</div>
+  <div class="card">
+    <h2 style="font-size:15px">A｜員工資料欄位（入職與資料卡共用）</h2>
+    <div class="sub">系統必備欄位（員工編號、姓名、所屬公司、到職日）不能隱藏。</div>
+    <div id="tplFields"></div>
+    <div class="ecFoot"><button class="act teal" onclick="saveTplCard()">儲存欄位設定</button><button class="act ghost" onclick="resetTplCard()">恢復預設</button></div>
+  </div>
+  <div class="card">
+    <h2 style="font-size:15px">B｜自訂欄位</h2>
+    <div class="sub">補充公司需要、系統原本沒有的欄位。標記「管制」的欄位只存在管制資料中，只有人事看得到。刪除欄位不會刪掉已填的資料。</div>
+    <div id="tplCustom"></div>
+    <div class="ecActs" style="margin-top:10px"><button class="act ghost" onclick="tplAddCustom()">＋ 新增欄位</button><button class="act ghost" onclick="tplSuggest()">套用人事流程建議欄位</button></div>
+    <div class="ecFoot"><button class="act teal" onclick="saveTplCard()">儲存欄位設定</button></div>
+  </div>
+  <div class="card">
+    <h2 style="font-size:15px">C｜選項清單</h2>
+    <div class="sub">下拉選單與簽收清單的選項，一行一個。</div>
+    <div id="tplOpts"></div>
+    <div class="ecFoot"><button class="act teal" onclick="saveTplOpts()">儲存選項清單</button><button class="act ghost" onclick="resetTplOpts()">恢復預設</button></div>
+  </div>
+</section>
+
 <section id="settings">
   <div class="card">
     <h2>公司設定</h2>
@@ -586,6 +611,8 @@ function renderAll() {
   loadMetrics();
   loadAnomaly();
   updateBell();
+  document.querySelector('nav button[data-tab="tpl"]').style.display = isHR() ? '' : 'none';
+  renderTpl();
 }
 
 // ---------- 分頁 ----------
@@ -595,6 +622,8 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
   b.classList.add('on'); document.getElementById(b.dataset.tab).classList.add('on');
   if (b.dataset.tab==='home') renderHome();
   if (b.dataset.tab==='settings') renderSettings();
+  if (b.dataset.tab==='tpl') renderTpl();
+  if (b.dataset.tab==='onb') { CARD = null; renderCard(); showOnbPane('pHome'); }
 });
 function goTab(tab){ document.querySelector(`nav button[data-tab="${tab}"]`).click(); }
 
@@ -996,7 +1025,7 @@ function loadXLSX(){
 // 欄位與選項一律由後端 CFG.CARD 產生（D.cardDef）；後端未更新時給出明確提示而不是讓程式崩潰
 let IMP_FIELDS = [];
 function flatCard(def){ const out = []; (def || []).forEach(s => s.rows.forEach(r => r.forEach(x => out.push(x)))); return out; }
-function importable(){ return flatCard(D.cardDef).filter(x => x.t !== 'ro' && !x.s); }
+function importable(){ return flatCard(D.cardDef).filter(x => x.t !== 'ro' && !x.s && !x.custom); }
 function optsReady(){ return !!(D.cardDef && D.cardDef.length); }
 async function downloadOnbTemplate(){
   if (!optsReady()){ alert('系統資料尚未更新：請確認 GAS 已部署新版本，然後重新整理頁面'); return; }
@@ -1549,6 +1578,130 @@ function renderOnb(){
     `<div class="card"><strong>${esc(o['姓名'])}（${esc(o['員工編號'])}）</strong>　勾選物品：${String(o['物品'] || '').split('、').map(a => `<label><input type="checkbox"> ${esc(a)}</label>`).join(' ')}
      <button class="act ghost" onclick="alert('列印預覽：紀錄編號與簽名欄於正式版產生（尚未實作）')">列印預覽</button>
      <button class="act" onclick="closeOnb('${ja(o.id)}')">簽收完成（結案）</button></div>`).join('') || '<div class="sub">尚無待簽收的員工</div>';
+}
+
+// ---------- 表單模板（人事後台調整） ----------
+const TPL_CORE = ['empNo', 'name', 'company', 'hire'];
+const TPL_SEC_NAMES = ['一、基本資料', '二、通訊與緊急聯絡人', '三、學經歷、證照', '四、人事欄位'];
+const TPL_TYPE_NAME = { text:'文字', area:'多行文字', select:'下拉選單', date:'日期', num:'數字', phone:'電話', email:'Email', idno:'身分證字號', ro:'系統自動' };
+const TPL_OPT_LABEL = { gender:'性別', nationality:'國籍', marital:'婚姻', blood:'血型', relation:'緊急聯絡人關係', schoolStatus:'修學狀態', edu:'最高學歷', mil:'兵役', yn:'是／否（管理職）', pay:'計薪方式', dept:'部門', workType:'工作類別', grade:'職等', level:'等級', signDocs:'簽收文件清單', signItems:'簽收物品清單' };
+// 人事流程說明中，系統原本沒有、可以作為自訂欄位補上的項目（不會自動加入，要人事按下才加）
+const TPL_SUGGEST = [
+  { l:'出生地', sec:0, t:'text' },
+  { l:'轉帳銀行', sec:0, t:'text', s:true },
+  { l:'轉帳帳號', sec:0, t:'text', s:true },
+  { l:'日夜間部', sec:2, t:'select', opts:['日間部', '夜間部', '不適用'] },
+  { l:'就學起迄', sec:2, t:'text' },
+  { l:'服役期間', sec:2, t:'text' },
+  { l:'勞保加保日期', sec:3, t:'date' }
+];
+let TPL_DRAFT = null;
+function tplDraft(){
+  if (!TPL_DRAFT && D.tplEdit) {
+    const ov = D.tplEdit.ov || {};
+    TPL_DRAFT = { card: { fields: JSON.parse(JSON.stringify(ov.fields || {})), custom: JSON.parse(JSON.stringify(ov.custom || [])) }, opts: {} };
+  }
+  return TPL_DRAFT;
+}
+function tplFieldSet(k, prop, v){
+  const d = tplDraft();
+  d.card.fields[k] = d.card.fields[k] || {};
+  d.card.fields[k][prop] = v;
+}
+function tplCustomSet(i, prop, v){
+  const d = tplDraft();
+  d.card.custom[i][prop] = v;
+  if (prop === 't') renderTplCustom();
+}
+function tplOptSet(k, text){ tplDraft().opts[k] = text.split('\n').map(s => s.trim()).filter(Boolean); renderTplOpts(); }
+function renderTplFields(){
+  const d = tplDraft(); if (!d) return;
+  let h = '';
+  D.tplEdit.base.forEach(sec => {
+    h += `<div class="secTitle">${esc(sec.t)}</div><table><thead><tr><th style="width:36%">欄位名稱</th><th>代碼</th><th style="width:64px">顯示</th><th style="width:64px">必填</th><th>類型</th></tr></thead><tbody>`;
+    sec.rows.forEach(row => row.forEach(x => {
+      const o = d.card.fields[x.k] || {};
+      const core = TPL_CORE.indexOf(x.k) >= 0;
+      const shown = !o.hide;
+      const req = core || (o.req !== undefined ? !!o.req : !!x.req);
+      h += `<tr>
+        <td><input value="${esc(o.l !== undefined ? o.l : x.l)}" onchange="tplFieldSet('${x.k}','l',this.value)" style="width:100%"></td>
+        <td class="sub" style="margin:0">${esc(x.k)}</td>
+        <td><input type="checkbox" ${core ? 'disabled' : ''} ${shown ? 'checked' : ''} onchange="tplFieldSet('${x.k}','hide',!this.checked);renderTplFields()"></td>
+        <td><input type="checkbox" ${(x.t === 'ro' || core) ? 'disabled' : ''} ${req ? 'checked' : ''} onchange="tplFieldSet('${x.k}','req',this.checked)"></td>
+        <td class="sub" style="margin:0">${esc(TPL_TYPE_NAME[x.t] || x.t)}${x.s ? '・管制' : ''}${x.c ? '（條件必填）' : ''}</td></tr>`;
+    }));
+    h += '</tbody></table>';
+  });
+  document.getElementById('tplFields').innerHTML = h;
+}
+function renderTplCustom(){
+  const d = tplDraft(); if (!d) return;
+  const selTypes = Object.keys(TPL_TYPE_NAME).filter(t => t !== 'ro' && t !== 'idno');
+  document.getElementById('tplCustom').innerHTML = d.card.custom.length ? d.card.custom.map((c, i) => `
+    <div class="listItem"><div class="ecEdit">
+      <div><label class="f">欄位名稱</label><input value="${esc(c.l)}" onchange="tplCustomSet(${i},'l',this.value)" style="width:100%"></div>
+      <div><label class="f">放在哪一區</label><select onchange="tplCustomSet(${i},'sec',Number(this.value))" style="width:100%">${TPL_SEC_NAMES.map((n, j) => `<option value="${j}" ${j == c.sec ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+      <div><label class="f">欄位類型</label><select onchange="tplCustomSet(${i},'t',this.value)" style="width:100%">${selTypes.map(t => `<option value="${t}" ${t === c.t ? 'selected' : ''}>${TPL_TYPE_NAME[t]}</option>`).join('')}</select></div>
+      <div><label class="f">設定</label><label><input type="checkbox" ${c.req ? 'checked' : ''} onchange="tplCustomSet(${i},'req',this.checked)"> 必填</label>　<label><input type="checkbox" ${c.s ? 'checked' : ''} onchange="tplCustomSet(${i},'s',this.checked)"> 管制</label></div>
+      ${c.t === 'select' ? `<div class="wide"><label class="f">選項（一行一個）</label><textarea rows="3" onchange="tplCustomSet(${i},'opts',this.value.split('\\n').map(s => s.trim()).filter(Boolean))" style="width:100%">${esc((c.opts || []).join('\n'))}</textarea></div>` : ''}
+    </div>
+    <div class="ecFoot" style="margin-top:8px"><button class="act ghost" onclick="tplDelCustom(${i})">刪除此欄位</button></div></div>`).join('')
+    : '<div class="sub">尚無自訂欄位</div>';
+}
+function tplAddCustom(){
+  tplDraft().card.custom.push({ k: 'x' + Math.random().toString(36).slice(2, 10), sec: 0, l: '新欄位', t: 'text', opts: null, req: false, s: false });
+  renderTplCustom();
+}
+function tplDelCustom(i){
+  if (!confirm('刪除這個自訂欄位？已填寫的內容仍保留在資料中，只是不再顯示。')) return;
+  tplDraft().card.custom.splice(i, 1);
+  renderTplCustom();
+}
+function tplSuggest(){
+  const d = tplDraft();
+  let n = 0;
+  TPL_SUGGEST.forEach(s => {
+    if (d.card.custom.some(c => c.l === s.l)) return;
+    d.card.custom.push(Object.assign({ k: 'x' + Math.random().toString(36).slice(2, 10), req: false, opts: s.opts || null, s: !!s.s }, s));
+    n++;
+  });
+  renderTplCustom();
+  toast(n ? `已加入 ${n} 個建議欄位，確認後請儲存` : '建議欄位都已經在清單中');
+}
+function renderTplOpts(){
+  const d = tplDraft(); if (!d) return;
+  document.getElementById('tplOpts').innerHTML = '<div class="ecEdit">' + D.tplEdit.editable.map(k => {
+    const list = d.opts[k] || D.opts[k] || [];
+    return `<div><label class="f">${esc(TPL_OPT_LABEL[k] || k)}</label><textarea rows="${Math.min(8, Math.max(3, list.length))}" onchange="tplOptSet('${k}',this.value)" style="width:100%">${esc(list.join('\n'))}</textarea></div>`;
+  }).join('') + '</div>';
+}
+function renderTpl(){
+  if (!D.tplEdit) return;
+  tplDraft();
+  renderTplFields(); renderTplCustom(); renderTplOpts();
+}
+// 儲存後重新讀取伺服器內容，確保畫面與資料一致
+function tplReloadAfter(p, msg){
+  return p.then(r => { if (r) { TPL_DRAFT = null; renderTpl(); toast(msg); } });
+}
+function saveTplCard(){
+  const d = tplDraft();
+  tplReloadAfter(act('tplSave', { module: 'card', json: JSON.stringify(d.card) }), '欄位設定已套用');
+}
+function saveTplOpts(){
+  const d = tplDraft();
+  const all = {};
+  D.tplEdit.editable.forEach(k => { all[k] = d.opts[k] || D.opts[k]; });
+  tplReloadAfter(act('tplSave', { module: 'opts', json: JSON.stringify(all) }), '選項清單已套用');
+}
+function resetTplCard(){
+  if (!confirm('把員工資料欄位恢復為系統預設？自訂欄位會移除，已填資料不會刪除。')) return;
+  tplReloadAfter(act('tplSave', { module: 'card', json: '{}' }), '已恢復預設欄位');
+}
+function resetTplOpts(){
+  if (!confirm('把選項清單恢復為系統預設？')) return;
+  tplReloadAfter(act('tplSave', { module: 'opts', json: '{}' }), '已恢復預設選項');
 }
 
 // ---------- 啟動 ----------
