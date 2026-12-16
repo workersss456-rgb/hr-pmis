@@ -149,16 +149,34 @@
   #loginBox { display:none; min-height:100vh; align-items:center; justify-content:center; flex-direction:column; gap:16px; }
   /* 列印：只印員工資料 */
   #cardPrint { display:none; }
-  .pHead { display:flex; gap:16px; align-items:center; margin-bottom:12px; }
   @media print {
+    @page { size:A4; margin:10mm; }
+    * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
     body > *:not(#cardPrint) { display:none !important; }
-    #cardPrint { display:block !important; color:#000; font-size:11px; }
-    #cardPrint h2 { font-size:16px; margin:0 0 4px; color:#000; }
-    #cardPrint h3 { font-size:12px; margin:10px 0 4px; }
-    #cardPrint table { width:100%; border-collapse:collapse; }
-    #cardPrint th, #cardPrint td { border:1px solid #888; padding:3px 6px; text-align:left; vertical-align:top; }
-    #cardPrint td { white-space:pre-line; }
-    #cardPrint th { width:150px; background:#f2f2f2; font-weight:600; }
+    #cardPrint { display:block !important; color:var(--ink); font-size:10.5px; line-height:1.5; }
+    #cardPrint .pr-band { background:var(--navBg); color:#fff; border-radius:8px; padding:10px 14px; display:flex; justify-content:space-between; align-items:center; }
+    #cardPrint .pr-band .t { font-size:16px; font-weight:700; }
+    #cardPrint .pr-band .s { font-size:10px; opacity:.85; }
+    #cardPrint .pr-hero { display:flex; gap:14px; align-items:center; border:1px solid var(--line); border-radius:10px; padding:12px; margin:10px 0; }
+    #cardPrint .pr-photo { width:84px; height:84px; flex:0 0 84px; border-radius:8px; overflow:hidden; background:#E8EEF7; }
+    #cardPrint .pr-photo img, #cardPrint .pr-photo svg { width:100%; height:100%; object-fit:cover; display:block; }
+    #cardPrint .nm { font-size:18px; font-weight:700; color:var(--navBg); }
+    #cardPrint .st { font-size:10px; background:#E6F7F4; color:var(--ok); border-radius:999px; padding:1px 8px; vertical-align:middle; margin-left:6px; }
+    #cardPrint .ln { margin-top:3px; }
+    #cardPrint .ln span { color:var(--mute); }
+    #cardPrint .pr-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    #cardPrint .pr-card { border:1px solid var(--line); border-radius:10px; padding:8px 10px; break-inside:avoid; }
+    #cardPrint .ct { font-weight:700; color:var(--navBg); border-left:3px solid var(--accent); padding-left:7px; margin-bottom:6px; font-size:12px; }
+    #cardPrint .kv { display:grid; grid-template-columns:82px 1fr; gap:3px 8px; }
+    #cardPrint .kv .k { color:var(--mute); }
+    #cardPrint .kv .v, #cardPrint .v { word-break:break-all; }
+    #cardPrint .sub2 { color:var(--mute); margin:6px 0 3px; font-size:10px; }
+    #cardPrint .item { border:1px solid var(--line); border-radius:6px; padding:3px 6px; margin-bottom:3px; background:var(--soft); }
+    #cardPrint .pr-foot { margin-top:12px; border-top:1px solid var(--line); padding-top:8px; color:var(--mute); font-size:10px; }
+    #cardPrint .sig { display:inline-flex; align-items:flex-end; gap:6px; width:45%; margin-top:14px; }
+    #cardPrint .sig span { white-space:nowrap; }
+    #cardPrint .sig i { flex:1; border-bottom:1px solid #444; height:18px; }
+    #cardPrint .src { margin-top:6px; }
   }
   /* 平板與手機：導覽改為上方橫向捲動，內容單欄 */
   @media (max-width:900px) {
@@ -1338,16 +1356,44 @@ function openLogs(){
       </tbody></table>`);
   }).catch(e => alert(e.message));
 }
+// 列印：沿用系統配色與版面（深藍標題列、照片與人員摘要、雙欄卡片），A4 單頁優先
 function printCard(){
   if (!CARD || CARD.missing.length) return;
   collectDom();
-  const photo = CARD.photo ? `<img src="${CARD.photo}" alt="" style="width:96px;height:96px;object-fit:cover;border-radius:8px">` : '';
-  const body = CARD.sections.map((sec, i) =>
-    `<h3>${esc(SEC_NAMES[i])}</h3><table>${flatCard([sec]).filter(applies).map(x => `<tr><th>${esc(shortL(x.l))}</th><td>${esc(CARD.fields[x.k] || '')}</td></tr>`).join('')}</table>`
+  const f = CARD.fields;
+  const photo = CARD.photo ? `<img src="${CARD.photo}" alt="">` : DEFAULT_AVATAR;
+  const kvRows = sec => flatCard([sec]).filter(applies).filter(x => x.t !== 'area').map(x => {
+    let v = CARD.fields[x.k] || '—';
+    if (x.k === 'updatedAt') v = fmtTime(CARD.fields[x.k]);
+    return `<div class="k">${esc(shortL(x.l))}</div><div class="v">${esc(v)}</div>`;
+  }).join('');
+  const areaRows = sec => flatCard([sec]).filter(applies).filter(x => x.t === 'area').map(x => {
+    const lines = String(CARD.fields[x.k] || '').split('\n').map(s => s.trim()).filter(Boolean);
+    return `<div class="sub2">${esc(shortL(x.l))}</div>` + (lines.length
+      ? lines.map(l => `<div class="item">${esc(l).replace('｜', ' · ')}</div>`).join('')
+      : '<div class="v">—</div>');
+  }).join('');
+  const cards = CARD.sections.map((sec, i) =>
+    `<div class="pr-card"><div class="ct">${esc(SEC_NAMES[i])}</div><div class="kv">${kvRows(sec)}</div>${areaRows(sec)}</div>`
   ).join('');
-  document.getElementById('cardPrint').innerHTML =
-    `<div class="pHead">${photo}<div><h2>員工資料</h2><div>${esc(CARD.fields.name || '')}　員工編號：${esc(CARD.fields.empNo || '')}　列印日期：${new Date().toLocaleDateString('zh-TW')}　來源：WORKERSSS.（人事專案管理系統）</div></div></div>${body}
-     <div style="margin-top:24px">員工簽名：__________________　　　人事確認：__________________</div>`;
+  document.getElementById('cardPrint').innerHTML = `
+    <div class="pr-band"><div><div class="t">員工資料</div><div class="s">${esc(f.company || '')}</div></div>
+      <div class="s">列印日期 ${new Date().toLocaleDateString('zh-TW')}</div></div>
+    <div class="pr-hero">
+      <div class="pr-photo">${photo}</div>
+      <div class="pr-info">
+        <div class="nm">${esc(f.name || '')} <span class="st">${esc(CARD.status === '已結案' ? '在職' : CARD.status)}</span></div>
+        <div class="ln"><span>員工編號</span> <b>${esc(f.empNo || '')}</b>　<span>職稱</span> ${esc(f.title || '—')}　<span>職等</span> ${esc(f.grade || '—')}</div>
+        <div class="ln"><span>部門</span> ${esc(f.dept || '—')}　<span>工作類別</span> ${esc(f.workType || '—')}</div>
+        <div class="ln"><span>到職日期</span> ${esc(f.hire || '—')}　<span>計薪方式</span> ${esc(f.pay || '—')}</div>
+      </div>
+    </div>
+    <div class="pr-grid">${cards}</div>
+    <div class="pr-foot">
+      <div>資料最後更新：${esc(fmtTime(CARD.updatedAt))}　最後更新人員：${esc(CARD.updatedBy || '—')}</div>
+      <div class="sig"><span>員工簽名</span><i></i></div><div class="sig"><span>人事確認</span><i></i></div>
+      <div class="src">來源：WORKERSSS.（人事專案管理系統）</div>
+    </div>`;
   srv('cardLog', { id: CARD.id, type: '列印' }).catch(() => {});
   window.print();
 }
