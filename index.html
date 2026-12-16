@@ -819,14 +819,18 @@ function loadXLSX(){
   });
   return XLSX_PROMISE;
 }
+// 選項一律從後端 D.opts 取得；後端未更新時 D.opts 為空，這裡給出明確提示而不是讓程式崩潰
+function optsOf(key){ return (D.opts && D.opts[key]) || []; }
+function optsReady(){ return !!(D.opts && Object.keys(D.opts).length); }
 async function downloadOnbTemplate(){
+  if (!optsReady()){ alert('系統資料尚未更新：請確認 GAS 已部署新版本，然後重新整理頁面'); return; }
   try {
     const X = await loadXLSX();
     const wb = X.utils.book_new();
     const ws = X.utils.aoa_to_sheet([IMP_FIELDS.map(f => f.l)]);
     ws['!cols'] = IMP_FIELDS.map(f => ({ wch: Math.max(12, f.l.length * 2) }));
     X.utils.book_append_sheet(wb, ws, '入職資料');
-    const hintOf = f => f.opt ? (D.opts[f.opt] || []).join('、')
+    const hintOf = f => f.opt ? optsOf(f.opt).join('、')
       : f.hint ? f.hint
       : f.date ? 'YYYY-MM-DD，例：2027-01-04'
       : f.num ? '數字'
@@ -848,7 +852,7 @@ function validateRow(d){
     const v = d[f.k];
     if (!v){ if (f.req) e.push(f.l + '必填'); return; }
     if (v.length > 200) e.push(f.l + '太長');
-    if (f.opt && !((D.opts[f.opt] || []).includes(v))) e.push(f.l + '選項不正確');
+    if (f.opt && !optsOf(f.opt).includes(v)) e.push(f.l + '選項不正確');
     if (f.date && !/^\d{4}-\d{2}-\d{2}$/.test(v)) e.push(f.l + '須為 YYYY-MM-DD');
     if (f.num && !/^\d{1,2}$/.test(v)) e.push(f.l + '須為數字');
     if (f.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) e.push('Email 格式錯誤');
@@ -856,6 +860,7 @@ function validateRow(d){
   return e;
 }
 function parseImport(aoa){
+  if (!optsReady()) throw new Error('系統資料尚未更新：請確認 GAS 已部署新版本，然後重新整理頁面');
   if (!aoa.length) throw new Error('檔案是空的');
   const head = aoa[0].map(h => String(h).trim());
   const col = {};
