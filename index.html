@@ -1,171 +1,2177 @@
-/**
- * 入職匯入範本：由系統設定即時產生（欄位、標籤、選項皆與後台一致）。
- * 以試算表建立，設定資料驗證後匯出 xlsx，再刪除暫存檔。
- */
-const TPL_MIME_XLSX_ = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-const TPL_ROWS_ = 300;          // 可填列數（第 2 列起）
-const TPL_NAVY_ = '#1E3150';
-const TPL_REQ_BG_ = '#FDE2E1';
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>人事專案管理系統</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+  :root {
+    --navBg:#1E3150; --navText:#C7D3E6; --accent:#3478D4; --teal:#24A99A; --bg:#F5F7FA; --card:#FFFFFF;
+    --ink:#1E2D45; --mute:#6B7A90; --line:#E4E9F1; --soft:#FAFBFD;
+    --ok:#117A6D; --warn:#B45309; --bad:#B42318; --anom:#C2410C;
+    --shadow:0 1px 2px rgba(16,24,40,.05), 0 1px 3px rgba(16,24,40,.08);
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",-apple-system,sans-serif; color:var(--ink); background:var(--bg); font-size:14px; line-height:1.55; }
+  /* 版面外殼：左側導覽 + 右側內容 */
+  .shell { display:grid; grid-template-columns:232px 1fr; min-height:100vh; }
+  .side { background:var(--navBg); color:var(--navText); position:sticky; top:0; height:100vh; overflow-y:auto; padding:18px 12px; display:flex; flex-direction:column; gap:4px; }
+  .brandBox { display:flex; align-items:center; gap:10px; padding:4px 8px 16px; border-bottom:1px solid rgba(255,255,255,.1); margin-bottom:8px; }
+  #logo { max-height:36px; max-width:100px; object-fit:contain; background:#fff; border-radius:8px; padding:3px; }
+  .coName { font-size:14px; font-weight:600; color:#fff; line-height:1.3; }
+  .sysName { font-size:11px; opacity:.75; }
+  .poweredBy { font-size:9px; opacity:.6; letter-spacing:.5px; margin-left:4px; }
+  .navGroup { font-size:11px; opacity:.5; padding:14px 12px 4px; }
+  nav { display:flex; flex-direction:column; gap:2px; }
+  nav button { display:flex; align-items:center; gap:10px; width:100%; border:0; background:none; color:var(--navText); padding:9px 12px; border-radius:8px; cursor:pointer; font-size:14px; text-align:left; font-family:inherit; }
+  nav button:hover { background:rgba(255,255,255,.07); color:#fff; }
+  nav button.on { background:var(--accent); color:#fff; font-weight:600; }
+  .navSoon { display:flex; align-items:center; gap:10px; padding:9px 12px; border-radius:8px; font-size:14px; opacity:.45; cursor:default; }
+  .navSoon::after { content:'即將推出'; margin-left:auto; font-size:10px; border:1px solid rgba(255,255,255,.35); border-radius:999px; padding:1px 6px; }
+  .ico { display:inline-flex; width:18px; height:18px; flex:0 0 18px; }
+  .ico svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  .wrap { min-width:0; }
+  header.top { position:sticky; top:0; z-index:20; background:#fff; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; gap:12px; padding:12px 24px; flex-wrap:wrap; }
+  .crumb { font-size:14px; color:var(--mute); }
+  .crumb b { color:var(--ink); font-weight:600; }
+  .topRight { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  .search { position:relative; }
+  .search input { width:240px; border:1px solid var(--line); border-radius:999px; padding:8px 14px; background:var(--bg); }
+  .searchRes { position:absolute; top:110%; left:0; right:0; background:#fff; border:1px solid var(--line); border-radius:12px; box-shadow:0 8px 24px rgba(16,24,40,.12); display:none; max-height:320px; overflow:auto; z-index:30; padding:4px; }
+  .searchRes.on { display:block; }
+  .searchRes button { display:flex; justify-content:space-between; width:100%; text-align:left; border:0; background:none; padding:10px 12px; cursor:pointer; border-radius:8px; font-family:inherit; }
+  .searchRes button:hover { background:var(--bg); }
+  .bell { position:relative; border:0; background:none; cursor:pointer; color:var(--mute); width:36px; height:36px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; }
+  .bell:hover { background:var(--bg); }
+  .bell .ico { width:20px; height:20px; } .bell .ico svg { width:20px; height:20px; }
+  .dot { position:absolute; top:2px; right:0; min-width:17px; height:17px; border-radius:999px; background:#EF4444; color:#fff; font-size:10px; line-height:17px; text-align:center; padding:0 4px; }
+  header .tag { background:#EEF4FF; color:var(--navBg); padding:6px 12px; border-radius:999px; font-size:13px; }
+  main { padding:24px; max-width:1200px; width:100%; margin:0 auto; }
+  section { display:none; } section.on { display:block; }
+  /* 通用元件 */
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; margin-bottom:16px; box-shadow:var(--shadow); }
+  h2 { font-size:17px; margin:0 0 4px; font-weight:600; color:var(--navBg); }
+  .sub { color:var(--mute); font-size:13px; margin-bottom:12px; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:10px 8px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  th { color:var(--mute); font-weight:500; font-size:12px; background:var(--soft); }
+  .pill { display:inline-flex; align-items:center; gap:4px; padding:3px 10px; border-radius:999px; font-size:12px; font-weight:500; background:#EEF4FF; color:#1E3150; white-space:nowrap; }
+  .pill.ok { background:#E6F7F4; color:var(--ok); }
+  .pill.warn { background:#FFF7E6; color:var(--warn); }
+  .pill.bad { background:#FEECEC; color:var(--bad); }
+  .pill.info { background:#E8F0FD; color:#2357B5; }
+  .pill.anom { background:#FFEDD5; color:var(--anom); }
+  button.act { display:inline-flex; align-items:center; gap:6px; background:var(--accent); color:#fff; border:0; border-radius:8px; padding:8px 14px; cursor:pointer; font-size:13px; font-weight:500; font-family:inherit; margin-right:6px; margin-bottom:4px; transition:filter .12s, transform .06s; }
+  button.act:hover:not(:disabled) { filter:brightness(1.06); }
+  button.act:active:not(:disabled) { transform:translateY(1px); }
+  button.act.teal { background:var(--teal); }
+  button.act.ghost { background:#fff; color:var(--ink); border:1px solid #D5DCE8; }
+  button.act:disabled { background:#CBD3DF; color:#fff; cursor:not-allowed; }
+  button.act.ghost:disabled { background:#F3F5F8; color:#9AA6B8; border-color:var(--line); }
+  button.act.busy { opacity:.7; cursor:progress; }
+  button.act:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  button.act .ico svg { width:16px; height:16px; }
+  input, select, textarea { font:inherit; padding:8px 10px; border:1px solid #D5DCE8; border-radius:8px; background:#fff; font-size:14px; color:var(--ink); margin:0; }
+  input:focus, select:focus, textarea:focus { outline:2px solid rgba(52,120,212,.25); border-color:var(--accent); }
+  input[type=file] { border:0; padding:4px 0; }
+  .err { color:var(--bad); font-size:13px; margin-top:6px; }
+  .note { background:#FFFBEB; border:1px solid #FDE68A; padding:10px; border-radius:10px; font-size:13px; margin-bottom:14px; }
+  .log { font-family:ui-monospace, Menlo, monospace; font-size:12px; }
+  .hash { color:var(--mute); word-break:break-all; font-size:12px; }
+  .toggle { font-size:13px; }
+  .big { font-size:30px; font-weight:700; margin:6px 0; color:var(--navBg); }
+  .subnav { display:flex; gap:6px; margin:0 0 14px; flex-wrap:wrap; }
+  .subnav button { border:1px solid var(--line); background:#fff; padding:7px 16px; border-radius:999px; cursor:pointer; color:var(--mute); font-family:inherit; font-size:13px; }
+  .subnav button.on { background:var(--navBg); color:#fff; border-color:var(--navBg); }
+  .pane { display:none; } .pane.on { display:block; }
+  .metricGrid { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:16px; }
+  .metricGrid .card { margin-bottom:0; aspect-ratio:1 / 1; overflow:auto; display:flex; flex-direction:column; }
+  #impCard .sub { font-size:12px; line-height:1.6; }
+  #impCard input[type=file] { width:100%; font-size:12px; margin:8px 0; }
+  #impCard .act { align-self:flex-start; }
+  .homeGrid { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px; }
+  .homeGrid .card { margin-bottom:0; height:340px; overflow:auto; }
+  .cfgrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px 16px; margin-top:6px; }
+  .cfgrid .wide { grid-column:1 / -1; }
+  .cfgrid label.f { display:block; font-size:12px; color:var(--mute); margin-bottom:4px; }
+  .secTitle { font-weight:600; margin:14px 0 6px; }
+  .anomBanner { background:#FFEDD5; color:var(--anom); padding:10px 14px; border-radius:10px; margin:0 0 14px; font-size:13px; }
+  .setGrid { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:12px; }
+  @media (max-width:760px) { .setGrid { grid-template-columns:1fr; } }
+  #toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%) translateY(20px); background:#117A6D; color:#fff; padding:10px 18px; border-radius:999px; font-size:14px; opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; box-shadow:0 6px 18px rgba(0,0,0,.18); z-index:60; }
+  #toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+  #toast.bad { background:#B42318; }
+  /* 員工資料頁 */
+  .epTop { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:16px; }
+  .epTitle { font-size:22px; font-weight:700; color:var(--navBg); border-left:4px solid var(--accent); padding-left:12px; }
+  .hero { display:flex; gap:28px; align-items:center; background:#fff; border:1px solid var(--line); border-radius:16px; padding:24px; box-shadow:var(--shadow); margin-bottom:16px; }
+  .photoBox { position:relative; width:168px; height:168px; flex:0 0 168px; border-radius:14px; overflow:hidden; background:#E8EEF7; }
+  .photoBox img, .photoBox svg { width:100%; height:100%; object-fit:cover; display:block; }
+  .camBtn { position:absolute; right:8px; bottom:8px; width:38px; height:38px; border-radius:50%; background:var(--navBg); color:#fff; border:2px solid #fff; display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0; }
+  .camBtn:hover { filter:brightness(1.12); }
+  .camBtn .ico svg { width:18px; height:18px; }
+  .heroInfo { min-width:0; flex:1; }
+  .heroName { font-size:28px; font-weight:700; color:var(--navBg); display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
+  .heroLine { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:15px; margin:5px 0; }
+  .heroLine .k { color:var(--mute); font-size:13px; }
+  .heroLine .sep { color:#C3CAD6; }
+  .heroLine b { font-weight:600; }
+  .heroLine .ico { color:var(--accent); }
+  .ecGrid { display:grid; grid-template-columns:1fr 1fr; gap:16px; align-items:start; }
+  .ecard { background:#fff; border:1px solid var(--line); border-radius:14px; padding:18px 20px; box-shadow:var(--shadow); min-width:0; }
+  .ecHead { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding-bottom:12px; margin-bottom:14px; border-bottom:1px solid var(--line); }
+  .ecTitle { display:flex; align-items:center; gap:10px; font-weight:600; font-size:16px; color:var(--navBg); }
+  .ecTitle .ico { color:var(--accent); }
+  .ecActs { display:flex; gap:6px; flex-wrap:wrap; }
+  .kv { display:grid; grid-template-columns:96px 1fr; gap:11px 14px; align-items:start; }
+  .kv .k { color:var(--mute); font-size:13px; padding-top:1px; }
+  .kv .v { font-size:14px; word-break:break-word; min-width:0; }
+  .kv .v.mask { color:#5B6B82; letter-spacing:1px; }
+  .subhead { font-size:13px; color:var(--mute); margin:16px 0 8px; }
+  .listItem { border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-bottom:8px; background:var(--soft); }
+  .listItem .t { font-weight:600; white-space:pre-line; }
+  .listItem .m { color:var(--mute); font-size:13px; margin-top:2px; }
+  .ecEdit { display:grid; grid-template-columns:1fr 1fr; gap:12px 14px; }
+  .ecEdit .wide { grid-column:1 / -1; }
+  .ecEdit label.f { display:block; font-size:12px; color:var(--mute); margin-bottom:4px; }
+  .ecFoot { display:flex; justify-content:flex-end; gap:8px; margin-top:16px; padding-top:14px; border-top:1px solid var(--line); }
+  .epFoot { display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-top:18px; padding:14px 18px; background:#fff; border:1px solid var(--line); border-radius:14px; color:var(--mute); font-size:13px; box-shadow:var(--shadow); }
+  .epFoot > span { display:inline-flex; align-items:center; gap:6px; }
+  .epFoot .grow { flex:1; }
+  .cardHead { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; margin-bottom:6px; }
+  /* 彈出視窗（照片預覽、異動紀錄） */
+  .modalBg { position:fixed; inset:0; background:rgba(15,23,42,.36); display:none; align-items:center; justify-content:center; z-index:50; padding:16px; }
+  .modalBg.on { display:flex; }
+  .modal { background:#fff; border-radius:16px; max-width:720px; width:100%; max-height:84vh; overflow:auto; padding:22px; box-shadow:0 20px 40px rgba(0,0,0,.2); }
+  .previewBox { width:260px; height:260px; border-radius:14px; overflow:hidden; background:#E8EEF7; margin:12px 0; }
+  .previewBox img { width:100%; height:100%; object-fit:cover; display:block; }
+  #loginBox { display:none; min-height:100vh; align-items:center; justify-content:center; flex-direction:column; gap:16px; }
+  /* 列印：只印員工資料 */
+  #cardPrint { display:none; }
+  @media print {
+    @page { size:A4; margin:10mm; }
+    * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    body > *:not(#cardPrint):not(#signPrint) { display:none !important; }
+    #cardPrint, #signPrint { display:none !important; }
+    body.print-card #cardPrint { display:block !important; color:var(--ink); font-size:10.5px; line-height:1.5; }
+    body.print-sign #signPrint { display:block !important; color:#1E2D45; font-size:11px; line-height:1.55; }
+    #signPrint .sg-head { display:flex; justify-content:space-between; align-items:flex-start; border-bottom:2px solid var(--navBg); padding-bottom:8px; margin-bottom:10px; }
+    #signPrint .sg-co { font-size:15px; font-weight:700; color:var(--navBg); }
+    #signPrint .sg-title { font-size:18px; font-weight:700; color:var(--navBg); }
+    #signPrint .sg-meta { color:var(--mute); font-size:10px; text-align:right; }
+    #signPrint table { width:100%; border-collapse:collapse; margin-bottom:6px; }
+    #signPrint th, #signPrint td { border:1px solid var(--line); padding:4px 6px; text-align:left; vertical-align:top; }
+    #signPrint th { background:var(--soft); color:var(--mute); font-weight:500; }
+    #signPrint .sg-info th { width:80px; }
+    #signPrint h3 { font-size:12px; color:var(--navBg); margin:10px 0 4px; }
+    #signPrint .c { text-align:center; font-size:13px; }
+    #signPrint .sg-m { color:var(--mute); font-size:10px; }
+    #signPrint .sg-decl { margin:12px 0 4px; border-left:3px solid var(--accent); padding-left:8px; }
+    #signPrint .sg-note { color:var(--mute); font-size:10px; }
+    #signPrint .sg-sign td { width:50%; height:44px; vertical-align:bottom; }
+    #signPrint .sg-sign tr:first-child td { height:auto; background:var(--soft); color:var(--mute); font-size:10px; }
+    #cardPrint .pr-band { background:var(--navBg); color:#fff; border-radius:8px; padding:10px 14px; display:flex; justify-content:space-between; align-items:center; }
+    #cardPrint .pr-band .t { font-size:16px; font-weight:700; }
+    #cardPrint .pr-band .s { font-size:10px; opacity:.85; }
+    #cardPrint .pr-hero { display:flex; gap:14px; align-items:center; border:1px solid var(--line); border-radius:10px; padding:12px; margin:10px 0; }
+    #cardPrint .pr-photo { width:35mm; height:45mm; flex:0 0 35mm; border-radius:8px; overflow:hidden; background:#E8EEF7; }
+    #cardPrint .pr-photo img, #cardPrint .pr-photo svg { width:100%; height:100%; object-fit:cover; display:block; }
+    #cardPrint .nm { font-size:18px; font-weight:700; color:var(--navBg); }
+    #cardPrint .st { font-size:10px; background:#E6F7F4; color:var(--ok); border-radius:999px; padding:1px 8px; vertical-align:middle; margin-left:6px; }
+    #cardPrint .ln { margin-top:3px; }
+    #cardPrint .ln span { color:var(--mute); }
+    #cardPrint .pr-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    #cardPrint .pr-card { border:1px solid var(--line); border-radius:10px; padding:8px 10px; break-inside:avoid; }
+    #cardPrint .ct { font-weight:700; color:var(--navBg); border-left:3px solid var(--accent); padding-left:7px; margin-bottom:6px; font-size:12px; }
+    #cardPrint .kv { display:grid; grid-template-columns:82px 1fr; gap:3px 8px; }
+    #cardPrint .kv .k { color:var(--mute); }
+    #cardPrint .kv .v, #cardPrint .v { word-break:break-all; }
+    #cardPrint .sub2 { color:var(--mute); margin:6px 0 3px; font-size:10px; }
+    #cardPrint .item { border:1px solid var(--line); border-radius:6px; padding:3px 6px; margin-bottom:3px; background:var(--soft); }
+    #cardPrint .pr-foot { margin-top:12px; border-top:1px solid var(--line); padding-top:8px; color:var(--mute); font-size:10px; }
+    #cardPrint .sig { display:inline-flex; align-items:flex-end; gap:6px; width:45%; margin-top:14px; }
+    #cardPrint .sig span { white-space:nowrap; }
+    #cardPrint .sig i { flex:1; border-bottom:1px solid #444; height:18px; }
+    #cardPrint .src { margin-top:6px; }
+  }
+  /* 平板與手機：導覽改為上方橫向捲動，內容單欄 */
+  @media (max-width:900px) {
+    .shell { grid-template-columns:1fr; }
+    .side { position:static; height:auto; flex-direction:row; align-items:center; overflow-x:auto; overflow-y:hidden; padding:8px 10px; }
+    .brandBox { display:none; }
+    nav { flex-direction:row; gap:4px; }
+    nav button { width:auto; white-space:nowrap; padding:9px 12px; }
+    .navGroup, .navSoon { display:none; }
+    main { padding:16px; }
+    .metricGrid { grid-template-columns:1fr 1fr; }
+    .homeGrid { grid-template-columns:1fr; }
+    .ecGrid { grid-template-columns:1fr; }
+    .hero { flex-direction:column; align-items:flex-start; }
+    .search input { width:170px; }
+  }
+  @media (max-width:560px) {
+    .metricGrid { grid-template-columns:1fr; }
+    .ecEdit { grid-template-columns:1fr; }
+    .kv { grid-template-columns:84px 1fr; }
+    .heroName { font-size:24px; }
+    button.act { padding:10px 14px; }
+    .topRight .tag { display:none; }
+    header.top { padding:10px 14px; }
+  }
 
-// 範例值：若選項已被改動，自動改用該欄位的第一個選項
-const TPL_SAMPLE_ = {
-  name: '範例人員（虛構）', gender: '不透露', nationality: '本國籍', marital: '未婚／單身',
-  children: '0', email: 'example@example.com', schoolStatus: '畢業',
-  edu: '大學（一般大學／科技大學／技術學院／學士）', school: '某某科技大學', major: '土木工程系',
-  mil: '免役', skills: '水電配管、圖面判讀', history: '無', certs: '無',
-  company: '太綺水電', dept: '工務部', workType: '外勤', title: '技術助理', grade: 'G',
-  level: '一級', mgmt: '否', pay: '月薪制', hire: '2027-01-04'
-};
+  /* Google 表單風格：卡片式欄位、主題可展開、開關與選項列 */
+  .formSec { background:#fff; border:1px solid var(--line); border-radius:12px; padding:18px 20px; box-shadow:var(--shadow); margin-bottom:14px; }
+  .frow { display:grid; grid-template-columns:200px 1fr; gap:4px 16px; align-items:center; padding:12px 0; border-bottom:1px solid var(--line); }
+  .frow:last-of-type { border-bottom:0; }
+  .frow .fl { font-weight:500; font-size:14px; }
+  .frow .fh { grid-column:2; color:var(--mute); font-size:12px; }
+  .frow input[type=text], .frow input:not([type]), .frow select { width:100%; max-width:440px; }
+  .colorSw { display:flex; align-items:center; gap:10px; }
+  .colorSw input[type=color] { width:46px; height:34px; padding:2px; border:1px solid #D5DCE8; border-radius:8px; }
+  .qcard { background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin-bottom:10px; box-shadow:var(--shadow); border-left:4px solid transparent; }
+  .qcard:focus-within { border-left-color:var(--accent); }
+  .qcard.off { opacity:.55; }
+  .qhead { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .qtitle { flex:1; min-width:200px; border:0; border-bottom:1px solid var(--line); border-radius:0; padding:6px 2px; font-size:15px; font-weight:500; background:transparent; }
+  .qtitle:focus { outline:none; border-bottom:2px solid var(--accent); }
+  .qtitle.static { border:0; padding:6px 2px; font-weight:600; color:var(--navBg); }
+  .qsel { min-width:150px; }
+  .qmeta { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-top:12px; padding-top:10px; border-top:1px solid var(--line); }
+  .qtog { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+  .chip { display:inline-block; font-size:12px; color:var(--mute); background:var(--bg); border-radius:6px; padding:2px 8px; }
+  .chip.sens { color:#2357B5; background:#E8F0FD; }
+  .sw { position:relative; display:inline-flex; align-items:center; gap:8px; cursor:pointer; font-size:13px; color:var(--ink); }
+  .sw input { position:absolute; opacity:0; width:0; height:0; margin:0; }
+  .sw .track { width:34px; height:20px; border-radius:999px; background:#CBD3DF; position:relative; flex:0 0 34px; transition:background .15s; }
+  .sw .track::after { content:''; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.2); transition:transform .15s; }
+  .sw input:checked + .track { background:var(--accent); }
+  .sw input:checked + .track::after { transform:translateX(14px); }
+  .sw input:focus-visible + .track { outline:2px solid var(--accent); outline-offset:2px; }
+  .sw.dis { opacity:.6; cursor:default; }
+  .optlist { margin-top:10px; }
+  .optrow { display:flex; align-items:center; gap:10px; padding:4px 0; }
+  .optrow .radio { width:14px; height:14px; border:1.5px solid #B9C3D2; border-radius:50%; flex:0 0 14px; }
+  .optrow input { flex:1; border:0; border-bottom:1px solid var(--line); border-radius:0; padding:6px 2px; }
+  .optrow input:focus { outline:none; border-bottom:2px solid var(--accent); }
+  .x { border:0; background:none; color:var(--mute); font-size:18px; cursor:pointer; width:28px; height:28px; border-radius:50%; line-height:1; }
+  .x:hover { background:var(--bg); color:var(--bad); }
+  .linkbtn { border:0; background:none; color:var(--accent); cursor:pointer; padding:6px 0; font-size:13px; font-family:inherit; font-weight:500; }
+  .linkbtn.danger { color:var(--bad); }
+  .emptyBox { border:1px dashed #C9D2E0; border-radius:12px; padding:18px; color:var(--mute); text-align:center; font-size:13px; }
+  details.tplSec { background:#fff; border:1px solid var(--line); border-radius:12px; margin-bottom:10px; box-shadow:var(--shadow); }
+  details.tplSec > summary { list-style:none; cursor:pointer; padding:14px 16px; display:flex; justify-content:space-between; align-items:center; gap:12px; font-weight:600; color:var(--navBg); }
+  details.tplSec > summary::-webkit-details-marker { display:none; }
+  details.tplSec > summary::after { content:'▾'; color:var(--mute); transition:transform .15s; }
+  details.tplSec:not([open]) > summary::after { transform:rotate(-90deg); }
+  details.tplSec .tplBody { padding:2px 14px 14px; }
+  .ptrow { display:grid; grid-template-columns:1fr 140px; gap:12px; align-items:center; padding:8px 0; border-bottom:1px solid var(--line); }
+  .ptrow input { width:140px; }
+  .cfgrid .f { display:block; font-size:12px; color:var(--mute); margin-bottom:4px; }
+  @media (max-width:560px) { .frow { grid-template-columns:1fr; } .frow .fh { grid-column:1; } .ptrow { grid-template-columns:1fr 110px; } }
 
-// 可匯入欄位：與前端 importable() 相同（排除唯讀、管制、自訂欄位）
-function templateFields_() {
-  const out = [];
-  effCard_().forEach(sec => sec.rows.forEach(row => row.forEach(x => {
-    if (x.t !== 'ro' && !x.s && !x.custom) out.push(x);
-  })));
-  return out;
+.xcard { background:#fff; border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin-top:14px; box-shadow:var(--shadow); }
+  .xtitle { font-weight:600; color:var(--navBg); font-size:15px; margin-bottom:10px; }
+  .docRow { display:grid; grid-template-columns:1fr auto auto; gap:12px; align-items:center; padding:10px 0; border-bottom:1px solid var(--line); }
+  .docRow:last-child { border-bottom:0; }
+  .docName { font-weight:500; font-size:14px; }
+  .docActs { display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:flex-end; }
+  @media (max-width:640px) { .docRow { grid-template-columns:1fr; } .docActs { justify-content:flex-start; } }
+</style>
+</head>
+<body>
+<div id="loginBox" style="display:none;min-height:100vh;align-items:center;justify-content:center;flex-direction:column;gap:16px">
+  <h2>人事專案管理系統</h2>
+  <div id="gsi"></div>
+  <div id="loginMsg" class="sub"></div>
+</div>
+<div class="shell" id="shell" style="display:none">
+<aside class="side">
+  <div class="brandBox">
+    <img id="logo" alt="" style="display:none">
+    <div>
+      <div class="coName" id="coName"></div>
+      <div class="sysName">人事專案管理系統<span class="poweredBy">WORKERSSS.</span></div>
+    </div>
+  </div>
+  <nav>
+    <button class="on" data-tab="home" data-ico="home">總覽</button>
+    <button data-tab="onb" data-ico="users">員工管理</button>
+    <button data-tab="event" data-ico="clock">在職事件</button>
+    <button data-tab="off" data-ico="logout">離職交接</button>
+    <div class="navGroup">薪資與紀錄</div>
+    <button data-tab="comp" data-ico="dollar">薪酬管理</button>
+    <button data-tab="audit" data-ico="file">操作紀錄</button>
+    <div class="navGroup">即將推出</div>
+    <span class="navSoon" data-ico="building">部門組織</span>
+    <span class="navSoon" data-ico="calendar">出勤管理</span>
+    <span class="navSoon" data-ico="userplus">招募管理</span>
+    <span class="navSoon" data-ico="chart">報表中心</span>
+    <div class="navGroup">管理</div>
+    <button data-tab="tpl" id="navTpl" data-ico="file" style="display:none">表單模板</button>
+    <button data-tab="rules" id="navRules" data-ico="chart" style="display:none">薪資規則</button>
+    <button data-tab="settings" id="navSettings" data-ico="gear" style="display:none">系統設定</button>
+  </nav>
+</aside>
+<div class="wrap">
+<header class="top">
+  <div class="crumb" id="crumb"><b>總覽</b></div>
+  <div class="topRight">
+    <div class="search">
+      <input id="empSearch" placeholder="搜尋員工姓名或編號" oninput="searchEmp()" autocomplete="off">
+      <div id="searchRes" class="searchRes"></div>
+    </div>
+    <button class="bell" id="bellBtn" onclick="goPending()" title="待處理事項" data-ico="bell"><span id="bellN" class="dot" style="display:none"></span></button>
+    <span class="tag" id="who">連線中…</span>
+  </div>
+</header>
+<main>
+
+
+<!-- ============ 首頁 ============ -->
+<section id="home" class="on">
+  <div class="homeGrid">
+  <div class="card">
+    <h2 id="homeDate">—</h2>
+    <div class="sub" id="homeSub"></div>
+    <h2 style="font-size:15px;margin-top:14px">生日提醒（未來 14 天）</h2>
+    <div class="sub">只顯示月日，不顯示出生年。</div>
+    <div id="bdayList"></div>
+  </div>
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <h2>證照過期提醒</h2>
+      <select id="certFilter" onchange="renderHome()">
+        <option value="all">全部</option>
+        <option value="1年前">1年前</option>
+        <option value="半年前">半年前</option>
+        <option value="1個月前">1個月前</option>
+        <option value="1週前">1週前</option>
+        <option value="已過期">已過期</option>
+      </select>
+    </div>
+    <div class="sub">到期前 1 年、半年、1 個月、1 週提醒；已過期標紅。</div>
+    <div id="certList"></div>
+  </div>
+  </div>
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+      <h2>待辦事項（未結案）</h2>
+      <div>
+        <select id="todoFilter" onchange="renderTodo()">
+          <option value="all">全部類別</option>
+          <option value="A">A 入職</option>
+          <option value="B">B 薪資</option>
+          <option value="C">C 在職事件</option>
+          <option value="D">D 離職</option>
+        </select>
+      </div>
+    </div>
+    <table><thead><tr><th>類別</th><th>對象（假）</th><th>待辦內容</th><th>狀態</th><th></th></tr></thead>
+    <tbody id="todoBody"></tbody></table>
+  </div>
+</section>
+
+<!-- ============ A 入職 ============ -->
+<section id="onb">
+  <div class="subnav">
+    <button class="on" data-pane="pHome" onclick="showOnbPane('pHome')">主頁</button>
+    <button data-pane="pDetail" onclick="showOnbPane('pDetail')">明細</button>
+    <button data-pane="pAnom" onclick="showOnbPane('pAnom')">異常管理</button>
+  </div>
+
+  <div id="pHome" class="pane on">
+    <div class="metricGrid">
+      <div class="card"><h2>總人數</h2><div class="big" id="mTotal">—</div><div class="sub">目前在職（入職已結案、未離職）</div></div>
+      <div class="card"><h2>男女比</h2><div class="big" id="mGender">—</div><div class="sub" id="mGenderSub"></div></div>
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><h2>流動率</h2><select id="mYear" onchange="loadMetrics()"></select></div>
+        <div class="big" id="mRate">—</div><div class="sub" id="mRateSub"></div>
+      </div>
+      <div class="card" id="impCard" style="display:none">
+        <h2>批量匯入（Excel）</h2>
+        <div class="sub">先下載範本、填好後上傳。<br>管制資料（身分證、出生年月日、戶籍與通訊地址、電話、血型、緊急聯絡人）不在範本內，由人事於員工資料卡填寫。</div>
+        <button class="act ghost" onclick="downloadOnbTemplate()">下載 Excel 範本</button>
+        <input type="file" id="impFile" accept=".xlsx" onchange="pickImport(this)">
+        <div class="sub" id="impMsg"></div>
+      </div>
+    </div>
+    <div class="card" id="impPreviewCard" style="display:none">
+      <h2>匯入預覽</h2>
+      <div id="impPreview"></div>
+      <button class="act" id="impGo" disabled onclick="runImport()" style="margin-top:10px">確認匯入</button>
+    </div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+        <h2>待處理狀態</h2>
+        <select id="pendFilter" onchange="renderPending()">
+          <option value="all">全部事項</option>
+          <option value="onb">入職待確認</option>
+          <option value="sign">待簽收結案</option>
+          <option value="anom">資料待補</option>
+        </select>
+      </div>
+      <table><thead><tr><th>類別</th><th>姓名</th><th>員工編號</th><th>待處理事項</th><th></th></tr></thead>
+      <tbody id="pendBody"></tbody></table>
+    </div>
+  </div>
+
+  <div id="pDetail" class="pane">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+        <h2>員工資料明細</h2>
+        <select id="sortBy" onchange="renderOnb()">
+          <option value="seniority">依年資（久→短）</option>
+          <option value="grade">依職等（高→低）</option>
+          <option value="status">依狀態</option>
+        </select>
+      </div>
+      <table><thead><tr><th>姓名</th><th>事業體</th><th>到職日</th><th>年資</th><th>職等</th><th>狀態</th><th>正式編號</th><th>操作</th></tr></thead>
+      <tbody id="onbBody"></tbody></table>
+    </div>
+    <div class="card"><h2>物品簽收單（列印預覽）</h2><div class="sub">勾選後列印 A4 單頁，雙方簽名歸檔。紀錄編號於結案時配發。</div><div id="onbSign"></div></div>
+  </div>
+
+  <div id="pCard" class="pane">
+    <div class="card" id="cardArea"></div>
+  </div>
+
+  <div id="pSign" class="pane">
+    <div id="signArea"></div>
+  </div>
+
+  <div id="pAnom" class="pane">
+    <div class="card">
+      <h2>資料異常管理（待補）</h2>
+      <div class="sub">列出仍有必填欄位空白的員工。補齊後會自動從此移除。僅人事可見。</div>
+      <table><thead><tr><th>姓名</th><th>員工編號</th><th>狀態</th><th>待補欄位</th><th></th></tr></thead>
+      <tbody id="anomBody"></tbody></table>
+    </div>
+  </div>
+</section>
+
+<!-- ============ B 薪資 ============ -->
+<section id="comp">
+  <div class="card" id="compGate">
+    <h2>薪資區鎖定</h2>
+    <div class="sub">薪資資料需輸入二次密碼，後端以雜湊值驗證，解鎖 15 分鐘。</div>
+    <input type="password" id="pw" placeholder="二次密碼"> <button class="act" onclick="unlockComp()">解鎖</button>
+    <div class="err" id="pwErr"></div>
+  </div>
+  <div id="compPanel" style="display:none">
+    <div class="card">
+      <h2>薪資試算</h2>
+      <div class="sub">職等、工作類別、技術等級、管理職由資料卡帶入，不需重複輸入。試算不改動資料；存為草案後才進入簽回流程。</div>
+      <div class="frow"><div class="fl">員工</div><div><select id="sEmp"></select></div></div>
+      <div class="frow"><div class="fl">年資起算日</div><div><input type="date" id="sStart"><div class="fh">留空則以資料卡的到職日起算</div></div></div>
+      <div class="frow"><div class="fl">過渡撥補（元）</div><div><input type="number" id="sTrans" min="0" step="1" value="0"></div></div>
+      <div class="frow"><div class="fl">專案津貼</div><div><div id="sProjList"></div><button class="linkbtn" onclick="addProj()">＋ 新增專案津貼</button></div></div>
+      <div style="margin-top:12px"><button class="act ghost" onclick="calcSalary()">試算</button> <button class="act" onclick="draftSalary()">存為草案</button></div>
+      <div id="sPreview" style="margin-top:14px"></div>
+    </div>
+    <div class="card">
+      <h2>薪資草案與簽回</h2>
+      <div class="sub">草案簽回後成為現行有效；同一員工只保留一筆現行版本，舊版本標為已取代。</div>
+      <div id="sList"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ C 在職事件 ============ -->
+<section id="event">
+  <div class="card">
+    <h2>在職事件與獎懲提報</h2>
+    <div class="sub">員工由名單選擇（已配號且未離職）。禁用主觀詞；需確認已排除依法請假、休假日。</div>
+    <div class="frow"><div class="fl">員工</div><div><select id="evEmp"></select></div></div>
+    <div class="frow"><div class="fl">事件類型</div><div><select id="evType"></select><div class="fh">點數依「表單模板 → 在職評分點數」設定</div></div></div>
+    <div class="frow"><div class="fl">事件日期</div><div><input type="date" id="evDate"></div></div>
+    <div class="frow"><div class="fl">具體事實與事證</div><div><textarea id="evFacts" rows="3" style="width:100%;max-width:560px"></textarea></div></div>
+    <div class="frow"><div class="fl">請假確認</div><div><label class="sw"><input type="checkbox" id="evLeave"><span class="track"></span> 已排除依法請假、休假日</label></div></div>
+    <button class="act" onclick="submitEvent()">送出提報</button>
+    <div class="err" id="evErr"></div>
+  </div>
+  <div class="card">
+    <h2>在職評分彙總</h2>
+    <div class="sub">統計期間內「已核定」事件的點數，只含本系統範圍內員工。</div>
+    <div class="frow"><div class="fl">統計期間</div><div><input type="date" id="scFrom"> 至 <input type="date" id="scTo"> <button class="act ghost" onclick="loadScore()">彙總</button></div></div>
+    <div id="scoreBox"></div>
+  </div>
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+      <h2>事件列表</h2>
+      <label class="sw"><input type="checkbox" id="empView" onchange="renderEvents()"><span class="track"></span> 員工書面預覽（隱藏點數）</label>
+    </div>
+    <table><thead><tr><th>員工</th><th>事件日期</th><th>類型</th><th>事實</th><th>狀態</th><th>點數</th><th>操作</th></tr></thead>
+    <tbody id="evBody"></tbody></table>
+  </div>
+</section>
+
+<!-- ============ D 離職 ============ -->
+<section id="off">
+  <div class="card">
+    <h2>離職提報</h2>
+    <div class="sub">只能提報已完成物品簽收的員工；回收清單由簽收單上已簽收的物品帶入。</div>
+    <div class="frow"><div class="fl">員工</div><div><select id="offEmp"></select></div></div>
+    <div class="frow"><div class="fl">離職類型</div><div><select id="offType"></select></div></div>
+    <div class="frow"><div class="fl">生效日</div><div><input type="date" id="offDate"></div></div>
+    <button class="act" onclick="offReq()">提報離職</button>
+  </div>
+  <div class="card">
+    <h2>離職交接與結案</h2>
+    <div class="sub">結案前須確認物品已全數回收，且直屬主管已完成交接。結案後員工主檔、入職紀錄同步為離職。</div>
+    <table><thead><tr><th>員工</th><th>離職類型</th><th>生效日</th><th>狀態</th><th>未回收物品</th><th>主管交接</th><th>操作</th></tr></thead>
+    <tbody id="offBody"></tbody></table>
+  </div>
+</section>
+
+<!-- ============ E 稽核 ============ -->
+<section id="audit">
+  <div class="card">
+    <h2>操作紀錄</h2>
+    <div class="sub">僅發起人、專案經理、人事可見。每列的雜湊 = SHA-256(前一列雜湊 + 本列內容)。專案經理只看時間與動作類型。</div>
+    <button class="act" onclick="verifyChain()">驗證整條鏈</button>
+    <span id="verifyMsg" style="margin-left:8px"></span>
+    <table style="margin-top:10px"><thead><tr><th>#</th><th>時間</th><th>操作人</th><th>動作</th><th>雜湊</th></tr></thead>
+    <tbody id="auditBody"></tbody></table>
+  </div>
+</section>
+
+<!-- ============ 系統設定（僅發起人） ============ -->
+<section id="tpl">
+  <h2>表單模板</h2>
+  <div class="sub">各階段的欄位名稱、必填、顯示與選項，由人事在這裡調整。儲存後立即套用到入職表單、員工資料卡與列印版面。隱藏欄位的既有資料仍保留，不會被刪除。</div>
+  <div class="card">
+    <h2 style="font-size:15px">員工資料欄位（入職與資料卡共用）</h2>
+    <div class="sub">系統必備欄位（員工編號、姓名、所屬公司、到職日）不能隱藏。</div>
+    <div id="tplFields"></div>
+    <div class="ecFoot"><button class="act teal" onclick="saveTplCard()">儲存欄位設定</button><button class="act ghost" onclick="resetTplCard()">恢復預設</button></div>
+  </div>
+  <div class="card">
+    <h2 style="font-size:15px">自訂欄位</h2>
+    <div class="sub">補充公司需要、系統原本沒有的欄位。標記「管制」的欄位只存在管制資料中，只有人事看得到。刪除欄位不會刪掉已填的資料。</div>
+    <div id="tplCustom"></div>
+    <div class="ecActs" style="margin-top:10px"><button class="act ghost" onclick="tplAddCustom()">＋ 新增欄位</button><button class="act ghost" onclick="tplSuggest()">套用人事流程建議欄位</button></div>
+    <div class="ecFoot"><button class="act teal" onclick="saveTplCard()">儲存欄位設定</button></div>
+  </div>
+  <div class="card">
+    <h2 style="font-size:15px">在職評分點數</h2>
+    <div class="sub">每個事件類別的點數（整數）。新增類別需先由董事長核定，這裡只調整既有類別。</div>
+    <div id="tplPoints"></div>
+    <div class="ecFoot"><button class="act teal" onclick="saveTplPoints()">儲存點數表</button><button class="act ghost" onclick="resetTplPoints()">恢復預設</button></div>
+  </div>
+  <div class="card">
+    <h2 style="font-size:15px">選項清單</h2>
+    <div class="sub">下拉選單與簽收清單的選項，一行一個。</div>
+    <div id="tplOpts"></div>
+    <div class="ecFoot"><button class="act teal" onclick="saveTplOpts()">儲存選項清單</button><button class="act ghost" onclick="resetTplOpts()">恢復預設</button></div>
+  </div>
+</section>
+
+<section id="rules">
+  <h2>薪資規則</h2>
+  <div class="sub">薪資結構參數（來源：太綺水電薪資結構參數表 v3.0）。修改後立即作為薪資試算與查詢的依據。</div>
+  <div class="subnav" id="ruleCo"></div>
+  <div class="card"><div id="ruleBody"></div>
+    <div class="ecFoot"><button class="act teal" onclick="saveRules()">儲存薪資參數</button><button class="act ghost" onclick="resetRules()">恢復預設</button></div></div>
+</section>
+
+<section id="settings">
+  <div class="card">
+    <h2>公司設定</h2>
+    <div class="sub">LOGO 會顯示在左上角；系統主色預設取自 LOGO，也可以自行指定。</div>
+    <div class="frow"><div class="fl">公司 LOGO</div><div><input type="file" id="logoFile" accept="image/png,image/jpeg" onchange="pickLogo(this)"><div class="fh" id="logoStatus">JPG／PNG，300KB 以內</div><div id="logoPreview"></div></div></div>
+    <div class="frow"><div class="fl">系統主色</div><div class="colorSw"><input type="color" id="brandPick" value="#111111"><span class="sub" style="margin:0">點色塊可更換（作為按鈕與強調色）</span></div></div>
+    <div class="frow"><div class="fl">公司名稱</div><div><input id="cName" style="width:100%;max-width:440px"></div></div>
+    <div class="frow"><div class="fl">統一編號</div><div><input id="cTax" maxlength="8" style="width:100%;max-width:200px"></div></div>
+    <div class="frow"><div class="fl">公司電話</div><div><input id="cPhone" style="width:100%;max-width:240px"></div></div>
+    <div class="frow"><div class="fl">專案編號</div><div><input id="cProj" style="width:100%;max-width:240px"></div></div>
+    <div class="frow"><div class="fl">試算表連結</div><div><input id="cSheet" placeholder="https://docs.google.com/spreadsheets/…" style="width:100%;max-width:560px"></div></div>
+    <button class="act" onclick="saveCompany()">儲存公司設定</button>
+  </div>
+  <div class="card">
+    <h2>權限設定</h2>
+    <div class="sub">沒列在這裡、或未啟用的 Gmail 無法查看任何資料。新同仁用註冊連結申請，由你指派角色並啟用。</div>
+    <button class="act ghost" onclick="copyRegLink()">產生並複製註冊連結</button>
+    <button class="act ghost" onclick="addPermRow()">＋ 新增一列</button>
+    <table style="margin-top:10px"><thead><tr><th>姓名</th><th>職稱</th><th>角色</th><th>EMAIL</th><th>狀態</th><th></th></tr></thead>
+    <tbody id="permBody"></tbody></table>
+  </div>
+</section>
+
+<!-- ============ 申請加入（未列入權限表、持有註冊連結時顯示） ============ -->
+<div id="regBox" class="card" style="display:none;max-width:420px;margin:20px auto">
+  <h2>申請加入系統</h2>
+  <div class="sub">你的 Gmail 已驗證。送出後由發起人確認並指派角色，核准前無法查看任何資料。</div>
+  <div><input id="regName" placeholder="姓名"></div>
+  <div><input id="regTitle" placeholder="職稱（選填）"></div>
+  <button class="act" onclick="submitReg()">送出申請</button>
+  <div class="err" id="regErr"></div>
+</div>
+
+</main>
+</div>
+</div>
+<div id="toast"></div>
+<div id="cardPrint"></div>
+<div id="signPrint"></div>
+<div class="modalBg" id="modalBg" onclick="if(event.target===this)closeModal()"><div class="modal" id="modalBox"></div></div>
+
+<script>
+// 部署前必填：Google 用戶端 ID（公開值，可放前端）與 GAS 網頁應用程式的 /exec 網址
+const CLIENT_ID = '948741027835-2u08a915b8nrk078c954qlibcb64o5nu.apps.googleusercontent.com';
+const API_URL = 'https://script.google.com/macros/s/AKfycbwU5t28_z_stUQODF_a5HOcNFZhyqq8FP6DQP8Z-YDtjcoN-XBIx2tM8A2SGeXAGa_yyA/exec';
+</script>
+<script>
+// ---------- 與後端溝通 ----------
+const WEEK = ['日','一','二','三','四','五','六'];
+const CAT = {A:'A 入職', B:'B 薪資', C:'C 在職事件', D:'D 離職'};
+const FORBIDDEN_UI = ['不符預期','仍有落差','能力不足','表現不佳'];
+// 輸出到 HTML 內容前一律 esc()；放進 onclick 字串前一律 ja()，函式內再用 dj() 還原
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ja = v => encodeURIComponent(String(v == null ? '' : v)).replace(/'/g, '%27');
+const dj = s => decodeURIComponent(String(s));
+let D = { email:'', role:null, ceilings:{}, secOk:false, onboard:[], comp:null, events:[], offs:[], emp:[], certs:[], audit:[], brand:{}, perms:null, company:null, roleList:[], opts:{} };
+
+let ID_TOKEN = '';
+function showLogin(msg){
+  document.getElementById('loginBox').style.display='flex';
+  document.getElementById('shell').style.display='none';
+  document.getElementById('loginMsg').textContent = msg || '';
 }
-
-// 產生範本並回傳 base64，前端下載
-function onboardTemplate() {
-  requirePerm_('onboard_import');
-  const fields = templateFields_();
-  const stamp = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyyMMddHHmmss');
-  const ss = SpreadsheetApp.create('入職匯入範本_' + stamp);
-  const fileId = ss.getId();
-  try {
-    const ws = ss.getSheets()[0];
-    ws.setName('入職資料');
-    const ex = ss.insertSheet('填寫範例');
-    const ds = ss.insertSheet('填寫說明');
-    const ol = ss.insertSheet('選項');
-    const last = colLetter_(fields.length);
-    const N = TPL_ROWS_;
-
-    // ---- 選項（隱藏工作表，供下拉選單引用）----
-    const optRange = {};
-    let oc = 1;
-    fields.forEach(x => {
-      if (x.t !== 'select' || optRange[x.o]) return;
-      const vals = optsOf_(x.o);
-      ol.getRange(1, oc).setValue(x.o);
-      if (vals.length) ol.getRange(2, oc, vals.length, 1).setValues(vals.map(v => [v]));
-      optRange[x.o] = { col: oc, n: vals.length };
-      oc++;
-    });
-    ol.hideSheet();
-
-    // ---- 入職資料：表頭與驗證 ----
-    ws.getRange(1, 1, 1, fields.length).setValues([fields.map(x => x.l)])
-      .setBackground(TPL_NAVY_).setFontColor('#FFFFFF').setFontWeight('bold').setWrap(true)
-      .setVerticalAlignment('middle').setHorizontalAlignment('center');
-    ws.setRowHeight(1, 44);
-    ws.setFrozenRows(1);
-    const rules = [];
-    fields.forEach((x, idx) => {
-      const col = idx + 1, L = colLetter_(col);
-      const rng = ws.getRange(2, col, N, 1);
-      ws.setColumnWidth(col, Math.max(120, Math.min(300, x.l.length * 16)));
-      let dv = null;
-      if (x.t === 'select') {
-        const r = optRange[x.o];
-        if (r && r.n) {
-          dv = SpreadsheetApp.newDataValidation()
-            .requireValueInRange(ol.getRange(2, r.col, r.n, 1), true)
-            .setAllowInvalid(false).setHelpText('請從下拉選單選擇；選項以本系統為準。').build();
-        }
-      } else if (x.t === 'date') {
-        dv = SpreadsheetApp.newDataValidation()
-          .requireDateBetween(new Date(1900, 0, 1), new Date(2100, 11, 31))
-          .setAllowInvalid(false).setHelpText('日期格式 YYYY-MM-DD，例如 2027-01-04。').build();
-        rng.setNumberFormat('yyyy-mm-dd');
-      } else if (x.t === 'num') {
-        dv = SpreadsheetApp.newDataValidation()
-          .requireNumberBetween(0, 20)
-          .setAllowInvalid(false).setHelpText('只能填 0 到 20 的整數。').build();
-      } else if (x.t === 'email') {
-        dv = SpreadsheetApp.newDataValidation()
-          .requireFormulaSatisfied(`=AND(ISNUMBER(FIND("@",${L}2)),ISNUMBER(FIND(".",${L}2)),ISERROR(FIND(" ",${L}2)))`)
-          .setAllowInvalid(false).setHelpText('完整 Email，例如 name@example.com（不可含空白）。').build();
-      } else {
-        const max = x.t === 'area' ? 2000 : 200;
-        dv = SpreadsheetApp.newDataValidation()
-          .requireFormulaSatisfied(`=LEN(${L}2)<=${max}`)
-          .setAllowInvalid(false).setHelpText(`最多 ${max} 字。${x.t === 'area' ? '每筆一行；無則填「無」。' : ''}`).build();
-      }
-      if (dv) rng.setDataValidation(dv);
-      // 必填未填標紅（整列有資料才提示）；條件必填依條件判斷
-      if (x.c) {
-        const condCol = colLetter_(fields.findIndex(f => f.k === x.c.k) + 1);
-        rules.push(SpreadsheetApp.newConditionalFormatRule()
-          .whenFormulaSatisfied(`=AND(COUNTA($A2:$${last}2)>0,$${condCol}2="${x.c.v}",${L}2="")`)
-          .setBackground(TPL_REQ_BG_).setRanges([rng]).build());
-      } else if (x.req) {
-        rules.push(SpreadsheetApp.newConditionalFormatRule()
-          .whenFormulaSatisfied(`=AND(COUNTA($A2:$${last}2)>0,${L}2="")`)
-          .setBackground(TPL_REQ_BG_).setRanges([rng]).build());
-      }
-    });
-    ws.setConditionalFormatRules(rules);
-
-    // ---- 填寫範例 ----
-    ex.getRange(1, 1, 1, fields.length).setValues([fields.map(x => x.l)])
-      .setBackground(TPL_NAVY_).setFontColor('#FFFFFF').setFontWeight('bold').setWrap(true);
-    const exRow = fields.map(x => {
-      const want = TPL_SAMPLE_[x.k];
-      const choices = x.t === 'select' ? optsOf_(x.o) : [];
-      if (x.t === 'select' && choices.length && choices.indexOf(want) < 0) return choices[0];
-      return want === undefined ? '' : want;
-    });
-    ex.getRange(2, 1, 1, fields.length).setValues([exRow]);
-    fields.forEach((x, idx) => {
-      if (x.t === 'date' && exRow[idx]) ex.getRange(2, idx + 1).setNumberFormat('yyyy-mm-dd');
-    });
-    ex.getRange(4, 1).setValue('本工作表為虛構範例，僅供對照格式，請勿匯入。');
-    ex.setFrozenRows(1);
-
-    // ---- 填寫說明 ----
-    const desc = [['欄位', '填寫規則', '必填', '格式／選項']];
-    fields.forEach(x => {
-      const req = x.c ? '條件必填' : (x.req ? '是' : '否');
-      let rule = { select: '請用下拉選單選擇', date: '日期，請輸入 YYYY-MM-DD', num: '只能填整數 0–20',
-        email: '完整 Email，不可有空白', text: '自由文字', area: '每筆一行（Alt+Enter 換行）；無則填「無」' }[x.t] || '自由文字';
-      if (x.c) rule += `（${x.c.v}時必填）`;
-      let fmt = '';
-      if (x.t === 'select') fmt = optsOf_(x.o).join('、');
-      else if (x.t === 'date') fmt = 'YYYY-MM-DD，例：2027-01-04';
-      else if (x.t === 'num') fmt = '整數 0–20';
-      else if (x.t === 'email') fmt = '例：name@example.com';
-      else if (x.t === 'area') fmt = '每筆一行；無則填「無」';
-      desc.push([x.l, rule, req, fmt]);
-    });
-    desc.push(['', '', '', '']);
-    desc.push(['注意', '紅色底的儲存格代表必填但未填；匯入前需全部變成正常顏色。', '', '']);
-    desc.push(['注意', '請在「入職資料」工作表填寫，不要更動表頭。', '', '']);
-    desc.push(['注意', '身分證、住址、電話、薪資帳戶等管制資料不在匯入範圍，請在資料卡填寫。', '', '']);
-    desc.push(['注意', '「填寫範例」工作表的資料為虛構，請勿匯入。', '', '']);
-    ds.getRange(1, 1, desc.length, 4).setValues(desc);
-    ds.getRange(1, 1, 1, 4).setBackground(TPL_NAVY_).setFontColor('#FFFFFF').setFontWeight('bold');
-    ds.setColumnWidth(1, 220); ds.setColumnWidth(2, 360); ds.setColumnWidth(3, 90); ds.setColumnWidth(4, 420);
-    ds.getRange(1, 1, desc.length, 4).setWrap(true).setVerticalAlignment('top');
-
-    SpreadsheetApp.flush();
-    // Drive 的 getAs 不支援試算表轉 xlsx，改用試算表的匯出網址（以目前使用者的授權取得）
-    const res = UrlFetchApp.fetch('https://docs.google.com/spreadsheets/d/' + fileId + '/export?format=xlsx', {
-      headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
-      muteHttpExceptions: true
-    });
-    if (res.getResponseCode() !== 200) throw new Error('範本匯出失敗（HTTP ' + res.getResponseCode() + '）');
-    const blob = res.getBlob().setName('入職匯入範本.xlsx');
-    appendAudit_('下載入職範本', '欄位 ' + fields.length + ' 個');
-    return { name: '入職匯入範本.xlsx', b64: Utilities.base64Encode(blob.getBytes()) };
-  } finally {
-    try { DriveApp.getFileById(fileId).setTrashed(true); } catch (e) { /* 暫存檔已刪除時略過 */ }
+function hideLogin(){
+  document.getElementById('loginBox').style.display='none';
+  document.getElementById('shell').style.display='grid';
+}
+function onSignIn(resp){
+  ID_TOKEN = resp.credential;
+  hideLogin();
+  refresh().catch(e=>showLogin(e.message));
+}
+let initTries = 0;
+function initLogin(){
+  if (!window.google || !google.accounts) {
+    if (++initTries > 50) { showLogin('無法載入 Google 登入元件，請重新整理'); return; }
+    setTimeout(initLogin, 200); return;
+  }
+  if (!CLIENT_ID) { showLogin('系統尚未設定 Google 用戶端 ID（指令碼屬性 GOOGLE_CLIENT_ID）'); return; }
+  google.accounts.id.initialize({ client_id: CLIENT_ID, callback: onSignIn });
+  google.accounts.id.renderButton(document.getElementById('gsi'), { theme:'outline', size:'large', text:'signin_with', locale:'zh-TW' });
+  showLogin('請使用 Google 帳號登入');
+}
+async function srv(action, args) {
+  if (!ID_TOKEN) throw new Error('請先登入');
+  if (API_URL.startsWith('REPLACE')) throw new Error('前端尚未設定 API_URL');
+  // 以 text/plain 送出，避免瀏覽器發出需要預檢的跨網域請求
+  const res = await fetch(API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action, args: Object.assign({}, args || {}, { idToken: ID_TOKEN }) })
+  });
+  const data = await res.json();
+  if (data.ok) return data.result;
+  const msg = data.error || '';
+  if (/登入已過期|登入憑證|未登入|請先登入/.test(msg)) { ID_TOKEN = ''; showLogin('登入已過期，請重新登入'); }
+  throw new Error(msg);
+}
+// 寫入動作：成功後重新讀取，失敗則提示錯誤
+async function act(action, args, useBusy) {
+  // 預設：目前被點的按鈕在寫入期間顯示「處理中…」；資料卡等整頁重繪的情況傳入 false
+  const btn = useBusy !== false && document.activeElement && document.activeElement.tagName === 'BUTTON' ? document.activeElement : null;
+  if (btn) setBusy(btn, true);
+  try { const r = await srv(action, args); toast('已完成'); await refresh(); return r; }
+  catch (e) { alert(e.message); return undefined; }
+  finally { if (btn) setBusy(btn, false); }
+}
+function setBusy(btn, on){
+  if (on){
+    btn.dataset.label = btn.textContent;
+    btn.textContent = '處理中…';
+    btn.disabled = true;
+    btn.classList.add('busy');
+  } else {
+    btn.disabled = false;
+    if (btn.dataset.label !== undefined) btn.textContent = btn.dataset.label;
+    btn.classList.remove('busy');
   }
 }
-
-function colLetter_(n) {
-  let s = '';
-  while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); }
-  return s;
+let toastTimer = null;
+function toast(msg, bad){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'show' + (bad ? ' bad' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.className = ''; }, 2200);
 }
+async function refresh() {
+  D = await srv('dashboard', {});
+  renderAll();
+}
+function renderAll() {
+  document.getElementById('who').textContent = D.role ? `${D.email}｜${D.role}` : `${D.email || '（無法取得帳號）'}｜未列入權限表`;
+  renderBrand();
+  document.getElementById('navSettings').style.display = D.role === '發起人' ? '' : 'none';
+  document.querySelector('nav button[data-tab="audit"]').style.display = D.audit ? '' : 'none';
+  IMP_FIELDS = importable();
+  renderHome(); renderOnb(); renderComp(); renderEvents(); renderOff(); renderAudit(); renderSettings();
+  renderRegister();
+  document.getElementById('impCard').style.display = ['人事','專案經理','發起人'].includes(D.role) ? '' : 'none';
+  renderPending();
+  loadMetrics();
+  loadAnomaly();
+  updateBell();
+  document.querySelector('nav button[data-tab="tpl"]').style.display = isHR() ? '' : 'none';
+  renderTpl();
+  document.querySelector('nav button[data-tab="rules"]').style.display = isHR() ? '' : 'none';
+  renderRules();
+}
+
+// ---------- 分頁 ----------
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.classList.remove('on'));
+  document.querySelectorAll('section').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on'); document.getElementById(b.dataset.tab).classList.add('on');
+  if (b.dataset.tab==='home') renderHome();
+  if (b.dataset.tab==='settings') renderSettings();
+  if (b.dataset.tab==='tpl') renderTpl();
+  if (b.dataset.tab==='rules') renderRules();
+  if (b.dataset.tab==='onb') { CARD = null; renderCard(); showOnbPane('pHome'); }
+});
+function goTab(tab){ document.querySelector(`nav button[data-tab="${tab}"]`).click(); }
+
+// ---------- 首頁：日期與農曆 ----------
+const STEMS='甲乙丙丁戊己庚辛壬癸', BRANCHES='子丑寅卯辰巳午未申酉戌亥';
+const CN=['一','二','三','四','五','六','七','八','九','十','十一','十二'];
+function todayTW(){ return new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Taipei'})); }
+function lunarText(t){
+  try {
+    const p = new Intl.DateTimeFormat('en-US-u-ca-chinese',{timeZone:'Asia/Taipei',year:'numeric',month:'numeric',day:'numeric',relatedYear:'numeric'}).formatToParts(t);
+    const get = k => (p.find(x=>x.type===k)||{}).value || '';
+    const y = parseInt(get('relatedYear'),10);
+    const rel = STEMS[(y-4)%10] + BRANCHES[(y-4)%12];
+    const mo = get('month'); const leap = mo.includes('bis'); const m = parseInt(mo,10); const dd = parseInt(get('day'),10);
+    let ds;
+    if (dd<=10) ds='初'+CN[dd-1]; else if (dd<20) ds='十'+CN[dd-11]; else if (dd===20) ds='二十';
+    else if (dd<30) ds='廿'+CN[dd-21]; else ds='三十';
+    return `農曆 ${rel}年 ${leap?'閏':''}${CN[m-1]}月${ds}`;
+  } catch(e){ return '農曆：瀏覽器不支援'; }
+}
+function renderHome(){
+  const t = todayTW(); const roc = t.getFullYear()-1911;
+  document.getElementById('homeDate').textContent =
+    `${t.getFullYear()}/${String(t.getMonth()+1).padStart(2,'0')}/${String(t.getDate()).padStart(2,'0')}（週${WEEK[t.getDay()]}）`;
+  document.getElementById('homeSub').textContent = `民國 ${roc} 年 ${t.getMonth()+1} 月 ${t.getDate()} 日　${lunarText(t)}`;
+  const today = new Date(t.getFullYear(), t.getMonth(), t.getDate());
+  if (!D.role) { document.getElementById('bdayList').innerHTML='<div class="sub">無權限查看</div>'; }
+  else if (!D.emp) { document.getElementById('bdayList').innerHTML='<div class="sub">此角色不顯示生日</div>'; }
+  else {
+    const items = D.emp.map(e=>{
+      const [m,d] = String(e['生日(MM-DD)']||'').split('-').map(Number);
+      if (!m || !d) return null;
+      let next = new Date(today.getFullYear(), m-1, d);
+      if (next < today) next = new Date(today.getFullYear()+1, m-1, d);
+      return {name:e['姓名'], md:e['生日(MM-DD)'], days:Math.round((next-today)/86400000)};
+    }).filter(x=>x && x.days<=14).sort((a,b)=>a.days-b.days);
+    document.getElementById('bdayList').innerHTML = items.length
+      ? items.map(x=>`<div>🎂 ${esc(x.name)}　${esc(x.md)}　${x.days===0?'<span class="pill ok">今天</span>':`還有 ${x.days} 天`}</div>`).join('<br>')
+      : '<div class="sub">未來 14 天沒有生日</div>';
+  }
+  renderCerts(today);
+  renderTodo();
+}
+
+// ---------- 證照 ----------
+function certStage(d){
+  if (d<0) return {label:'已過期', cls:'bad'};
+  if (d<=7) return {label:'1週前', cls:'warn'};
+  if (d<=30) return {label:'1個月前', cls:'warn'};
+  if (d<=182) return {label:'半年前', cls:'warn'};
+  if (d<=365) return {label:'1年前', cls:'ok'};
+  return null;
+}
+function renderCerts(today){
+  const el = document.getElementById('certList');
+  if (!D.certs) { el.innerHTML='<div class="sub">此角色不顯示證照</div>'; return; }
+  const f = document.getElementById('certFilter').value;
+  const rows = D.certs.map(c=>{
+    const [y,m,d] = String(c['到期日(YYYY-MM-DD)']).split('-').map(Number);
+    const days = Math.round((new Date(y,m-1,d)-today)/86400000);
+    return {who:c['姓名'], name:c['證照名稱'], exp:c['到期日(YYYY-MM-DD)'], days, stage:certStage(days)};
+  }).filter(x=>x.stage && (f==='all' || x.stage.label===f)).sort((a,b)=>a.days-b.days);
+  el.innerHTML = rows.length
+    ? rows.map(x=>`<div>${esc(x.who)}　${esc(x.name)}　<span class="sub">到期 ${esc(x.exp)}</span>　<span class="pill ${x.stage.cls}">${x.stage.label}</span></div>`).join('<br>')
+    : '<div class="sub">目前沒有需要提醒的證照</div>';
+}
+
+// ---------- 待辦（由後端資料推導，只列未結案） ----------
+function openTodos(){
+  const list = [];
+  (D.onboard||[]).forEach(o=>{
+    if (o['狀態']==='待確認') list.push({cat:'A', name:o['姓名'], text:'人事確認：配發正式編號', st:'待確認', tab:'onb'});
+    if (o['狀態']==='已配號') list.push({cat:'A', name:o['姓名'], text:`物品簽收並結案（${o['員工編號']}）`, st:'已配號', tab:'onb'});
+  });
+  (D.comp||[]).forEach(c=>{
+    if (String(c['狀態']).startsWith('草案')) list.push({cat:'B', name:c['員工編號'], text:'列印議定書，簽回後標記已簽回', st:'草案', tab:'comp'});
+  });
+  (D.events||[]).forEach(e=>{
+    if (e['狀態']==='待核定') list.push({cat:'C', name:e['員工編號'], text:`${e['類型']}：待核定`, st:'待核定', tab:'event'});
+    if (e['狀態']==='申訴中') list.push({cat:'C', name:e['員工編號'], text:`${e['類型']}：申訴處理中`, st:'申訴中', tab:'event'});
+  });
+  (D.offs||[]).forEach(f=>{
+    if (f['狀態']==='待確認離職') list.push({cat:'D', name:f['員工編號'], text:`離職結案（生效日 ${f['生效日']}）`, st:'待確認離職', tab:'off'});
+  });
+  return list;
+}
+function renderTodo(){
+  const f = document.getElementById('todoFilter').value;
+  const rows = openTodos().filter(x=>f==='all'||x.cat===f);
+  document.getElementById('todoBody').innerHTML = rows.map(x=>
+    `<tr><td>${CAT[x.cat]}</td><td>${esc(x.name)}</td><td>${esc(x.text)}</td><td><span class="pill warn">${x.st}</span></td>
+     <td><button class="act ghost" onclick="goTab('${x.tab}')">前往處理</button></td></tr>`).join('')
+    || '<tr><td colspan="5" class="sub">目前沒有未結案的待辦</td></tr>';
+}
+
+// ---------- A 入職 ----------
+function confirmOnb(idE){
+  const id = dj(idE);
+  const co = document.getElementById('co-'+id).value;
+  const hd = document.getElementById('hd-'+id).value;
+  if (!co || !hd){ alert('請選事業體與到職日'); return; }
+  act('onboardConfirm', {id, co, hireDate:hd});
+}
+function closeOnb(idE){ act('onboardClose', {id: dj(idE)}); }
+
+// ---------- B 薪資（二次密碼由後端驗證） ----------
+let PROJ = [];
+let CALC_KEY = null;
+// 名單：有員工編號、未待確認、未離職（後端會再次檢查範圍與狀態）
+function rosterList(){ return (D.onboard || []).filter(o => o['員工編號'] && o['狀態'] !== '待確認' && o['狀態'] !== '離職'); }
+function rosterItems(){ return rosterList().map(o => ({ v: o['員工編號'], t: o['員工編號'] + '　' + o['姓名'] })); }
+function nameOf(empNo){ const o = (D.onboard || []).find(x => x['員工編號'] === empNo); return o ? o['姓名'] : ''; }
+function fillSel(id, items, placeholder){
+  const el = document.getElementById(id); if (!el) return;
+  const cur = el.value;
+  el.innerHTML = '<option value="">' + esc(placeholder) + '</option>' + items.map(i => '<option value="' + esc(i.v) + '">' + esc(i.t) + '</option>').join('');
+  if (cur && items.some(i => i.v === cur)) el.value = cur;
+}
+function renderComp(){
+  const gate = document.getElementById('compGate'), panel = document.getElementById('compPanel');
+  if (!D.comp) {
+    const canUnlock = ['人事','專案經理','發起人'].includes(D.role);
+    gate.style.display = canUnlock ? 'block' : 'none';
+    panel.style.display = 'none';
+    return;
+  }
+  gate.style.display = 'none'; panel.style.display = 'block';
+  fillSel('sEmp', rosterItems(), '選擇員工');
+  renderProj();
+  renderCompList();
+}
+function addProj(){ PROJ.push({ name: '', amount: 0, stop: '' }); renderProj(); }
+function renderProj(){
+  const el = document.getElementById('sProjList'); if (!el) return;
+  el.innerHTML = PROJ.length ? PROJ.map((p, i) => `
+    <div class="ptrow">
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <input value="${esc(p.name)}" placeholder="專案名稱" oninput="PROJ[${i}].name=this.value" style="width:200px">
+        <input type="number" min="0" step="1" value="${esc(p.amount)}" placeholder="金額" oninput="PROJ[${i}].amount=this.value" style="width:120px">
+        <input value="${esc(p.stop)}" placeholder="停發條件（選填）" oninput="PROJ[${i}].stop=this.value" style="width:200px">
+      </div>
+      <button class="x" title="移除" onclick="PROJ.splice(${i},1);renderProj()">×</button>
+    </div>`).join('') : '<div class="sub">尚無專案津貼</div>';
+}
+function salaryArgs(){
+  const emp = document.getElementById('sEmp').value;
+  if (!emp) { alert('請先選擇員工'); return null; }
+  return {
+    empNo: emp,
+    startDate: document.getElementById('sStart').value || '',
+    projects: PROJ.map(p => ({ name: p.name, amount: Number(p.amount) || 0, stop: p.stop || '' })),
+    transition: Number(document.getElementById('sTrans').value) || 0
+  };
+}
+function calcSalary(){
+  const a = salaryArgs(); if (!a) return;
+  srv('salaryCalc', a).then(r => { CALC_KEY = JSON.stringify(a); renderCalc(r); }).catch(e => alert(e.message));
+}
+function draftSalary(){
+  const a = salaryArgs(); if (!a) return;
+  if (CALC_KEY !== JSON.stringify(a)) { alert('請先按「試算」確認結果；修改任何欄位後需重新試算'); return; }
+  act('salaryDraft', a).then(r => { if (r) { CALC_KEY = null; document.getElementById('sPreview').innerHTML = ''; toast('已存為草案 ' + r); } });
+}
+function renderCalc(r){
+  const m = n => Number(n || 0).toLocaleString();
+  document.getElementById('sPreview').innerHTML = `
+    <table><tbody>
+      <tr><td>員工</td><td>${esc(r.empNo)}　${esc(r.name)}　${esc(r.grade)}・${esc(r.level || '等級未填')}・${esc(r.workType || '工作類別未填')}</td></tr>
+      <tr><td>年資</td><td>起算 ${esc(r.startDate)}，滿 ${r.years} 年（年資本俸 = 起薪 ${m(r.start)} + 年數 × 增幅 ${m(r.step)}，上限 ${m(r.cap)}）</td></tr>
+      <tr><td>年資本俸</td><td>${m(r.base)}</td></tr>
+      <tr><td>職務津貼（區間下限）</td><td>${m(r.job)}</td></tr>
+      <tr><td>管理津貼</td><td>${m(r.mgmt)}</td></tr>
+      <tr><td><strong>工資小計（計入平均工資）</strong></td><td><strong>${m(r.fixed)}</strong> ${r.capReached ? '<span class="pill warn">已達職等天花板</span>' : ''}</td></tr>
+      <tr><td>專案津貼</td><td>${m(r.project)}</td></tr>
+      <tr><td>過渡撥補</td><td>${m(r.transition)}</td></tr>
+      <tr><td><strong>合計</strong></td><td><strong>${m(r.total)}</strong></td></tr>
+    </tbody></table>
+    ${(r.warn || []).map(w => `<div class="sub" style="margin-top:6px">※ ${esc(w)}</div>`).join('')}`;
+}
+function renderCompList(){
+  const el = document.getElementById('sList'); if (!el || !D.comp) return;
+  if (!D.comp.length) { el.innerHTML = '<div class="sub">尚無薪資草案</div>'; return; }
+  el.innerHTML = '<table><thead><tr><th>員工編號</th><th>職等</th><th>工資小計</th><th>職等天花板</th><th>狀態</th><th>簽回附件（Drive 檔案 ID）</th><th>操作</th></tr></thead><tbody>' +
+    D.comp.map(c => {
+      let calc = {}; try { calc = JSON.parse(c['試算JSON'] || '{}'); } catch (e) {}
+      const isDraft = String(c['狀態']).startsWith('草案');
+      const over = typeof calc.cap === 'number' && Number(c['薪資']) > calc.cap;
+      const btn = isDraft ? `<input id="at-${esc(c.id)}" placeholder="附件 Drive ID" style="width:180px">
+        <button class="act" onclick="signComp('${ja(c.id)}')">標記紙本已簽回</button>` : '—';
+      return `<tr><td>${esc(c['員工編號'])}　${esc(nameOf(c['員工編號']))}</td><td>${esc(c['職等'])}</td>
+        <td>${Number(c['薪資']).toLocaleString()} ${over ? '<span class="pill bad">超過天花板</span>' : ''}</td>
+        <td>${typeof calc.cap === 'number' ? calc.cap.toLocaleString() : '—'}</td>
+        <td><span class="pill ${isDraft ? 'warn' : 'ok'}">${esc(c['狀態'])}</span></td>
+        <td>${esc(c['附件DriveID'] || '—')}</td><td>${btn}</td></tr>`;
+    }).join('') + '</tbody></table>';
+}
+function unlockComp(){
+  const pw = document.getElementById('pw').value;
+  srv('unlockSecond', {pw}).then(()=>{ document.getElementById('pwErr').textContent=''; refresh(); })
+    .catch(e=>{ document.getElementById('pwErr').textContent = e.message; });
+}
+function signComp(idE){
+  const id = dj(idE);
+  const a = document.getElementById('at-'+id).value.trim();
+  if (!a){ alert('必須填入已簽回附件的 Drive 檔案 ID'); return; }
+  act('compSign', {id, attachmentId:a});
+}
+
+function unlockComp(){
+  const pw = document.getElementById('pw').value;
+  srv('unlockSecond', {pw}).then(()=>{ document.getElementById('pwErr').textContent=''; refresh(); })
+    .catch(e=>{ document.getElementById('pwErr').textContent = e.message; });
+}
+function signComp(idE){
+  const id = dj(idE);
+  const a = document.getElementById('at-'+id).value.trim();
+  if (!a){ alert('必須填入已簽回附件的 Drive 檔案 ID'); return; }
+  act('compSign', {id, attachmentId:a});
+}
+
+// ---------- C 在職事件 ----------
+function renderEventForm(){
+  fillSel('evEmp', rosterItems(), '選擇員工');
+  fillSel('evType', (D.eventTypes || []).map(t => ({ v: t, t: t })), '選擇類型');
+}
+function submitEvent(){
+  const type = document.getElementById('evType').value;
+  const emp = document.getElementById('evEmp').value;
+  const date = document.getElementById('evDate').value;
+  const facts = document.getElementById('evFacts').value.trim();
+  const leave = document.getElementById('evLeave').checked;
+  let err = '';
+  if (!emp) err = '請選擇員工';
+  else if (!type) err = '請選擇事件類型';
+  else if (!date) err = '請填寫事件日期';
+  else if (!facts) err = '請填寫具體事實與事證';
+  else if (FORBIDDEN_UI.find(w => facts.includes(w))) err = '禁用主觀詞，請改寫為具體事實';
+  else if (!leave) err = '請確認已排除依法請假、休假日';
+  document.getElementById('evErr').textContent = err;
+  if (err) return;
+  act('eventSubmit', { type, emp, facts, leaveExcluded: leave, date }).then(r => {
+    if (r) { document.getElementById('evFacts').value = ''; document.getElementById('evLeave').checked = false; }
+  });
+}
+function loadScore(){
+  const f = document.getElementById('scFrom').value, t = document.getElementById('scTo').value;
+  if (!f || !t) { alert('請填寫統計期間'); return; }
+  srv('scoreSummary', { from: f, to: t }).then(rows => {
+    document.getElementById('scoreBox').innerHTML = rows.length
+      ? '<table><thead><tr><th>員工編號</th><th>姓名</th><th>已核定件數</th><th>點數合計</th></tr></thead><tbody>' +
+        rows.map(x => `<tr><td>${esc(x.empNo)}</td><td>${esc(x.name)}</td><td>${x.count}</td><td>${x.points > 0 ? '+' : ''}${x.points}</td></tr>`).join('') + '</tbody></table>'
+      : '<div class="sub" style="margin-top:8px">此期間沒有已核定的事件</div>';
+  }).catch(e => alert(e.message));
+}
+function decideEvent(idE, a){ act('eventDecide', { id: dj(idE), act: a }); }
+function renderEvents(){
+  renderEventForm();
+  const el = document.getElementById('evBody');
+  if (!D.events) { el.innerHTML = '<tr><td colspan="7" class="sub">此角色無在職事件權限</td></tr>'; return; }
+  const emp = document.getElementById('empView').checked;
+  const canDecide = D.role === '發起人';
+  el.innerHTML = D.events.map(e => {
+    const st = e['狀態'];
+    const cls = st === '已核定' ? 'ok' : (st === '待核定' ? 'warn' : 'bad');
+    const btns = (!emp && canDecide && (st === '待核定' || st === '申訴中')) ?
+      `<button class="act" onclick="decideEvent('${ja(e.id)}','approve')">核定</button>
+       ${st === '待核定' ? `<button class="act ghost" onclick="decideEvent('${ja(e.id)}','appeal')">轉申訴</button>` : ''}
+       <button class="act ghost" onclick="decideEvent('${ja(e.id)}','revoke')">撤銷</button>` : '';
+    const pts = e['點數'];
+    return `<tr><td>${esc(e['員工編號'])}　${esc(nameOf(e['員工編號']))}</td><td>${esc(e['事件日期'] || '—')}</td><td>${esc(e['類型'])}</td><td>${esc(e['事實'])}</td>
+      <td><span class="pill ${cls}">${esc(st)}</span></td>
+      <td>${emp || pts === null ? '（隱藏）' : (pts > 0 ? '+' : '') + pts}</td><td>${btns}</td></tr>`;
+  }).join('') || '<tr><td colspan="7" class="sub">尚無事件</td></tr>';
+}
+
+// ---------- D 離職 ----------
+function renderOff(){
+  fillSel('offEmp', rosterItems(), '選擇員工');
+  fillSel('offType', ((D.opts && D.opts.offType) || ['自請','資遣','解僱','期滿']).map(t => ({ v: t, t: t })), '選擇離職類型');
+  const el = document.getElementById('offBody');
+  if (!D.offs) { el.innerHTML = '<tr><td colspan="7" class="sub">此角色無離職資料權限</td></tr>'; return; }
+  el.innerHTML = D.offs.map(f => {
+    let items = []; try { items = JSON.parse(f['物品清單(JSON)'] || '[]'); } catch (e) {}
+    const missing = items.filter(a => !a.ret);
+    const sup = f['主管交接'] === true || String(f['主管交接']).toUpperCase() === 'TRUE';
+    const open = f['狀態'] === '待確認離職';
+    const canClose = open && missing.length === 0 && sup && D.role === '人事';
+    return `<tr><td>${esc(f['員工編號'])}　${esc(nameOf(f['員工編號']))}</td><td>${esc(f['離職類型'])}</td><td>${esc(f['生效日'])}</td>
+      <td><span class="pill ${open ? 'warn' : 'ok'}">${esc(f['狀態'])}</span></td>
+      <td>${items.length ? (missing.length ? missing.map(m => `<label class="sw" style="display:flex;margin-bottom:4px"><input type="checkbox" ${open ? '' : 'disabled'} onchange="retItem('${ja(f.id)}','${ja(m.n)}',this.checked)"><span class="track"></span> ${esc(m.n)}</label>`).join('') : '已全數回收') : '—'}</td>
+      <td><label class="sw"><input type="checkbox" ${sup ? 'checked' : ''} ${open ? '' : 'disabled'} onchange="supOk('${ja(f.id)}',this.checked)"><span class="track"></span> 已交接</label></td>
+      <td><button class="act" ${canClose ? '' : 'disabled'} onclick="closeOff('${ja(f.id)}')">確認離職結案</button></td></tr>`;
+  }).join('') || '<tr><td colspan="7" class="sub">尚無離職紀錄</td></tr>';
+}
+function offReq(){
+  const emp = document.getElementById('offEmp').value;
+  const type = document.getElementById('offType').value;
+  const date = document.getElementById('offDate').value;
+  if (!emp) return alert('請選擇員工');
+  if (!type) return alert('請選擇離職類型');
+  if (!date) return alert('請填寫生效日');
+  act('offboardRequest', { emp, type, date }).then(r => { if (r) document.getElementById('offDate').value = ''; });
+}
+function retItem(idE, nameE, v){ act('offboardUpdate', { id: dj(idE), itemName: dj(nameE), ret: v }); }
+function supOk(idE, v){ act('offboardUpdate', { id: dj(idE), supervisorOk: v }); }
+function closeOff(idE){ act('offboardClose', { id: dj(idE) }); }
+
+// ---------- E 稽核 ----------
+function renderAudit(){
+  const el = document.getElementById('auditBody');
+  if (!D.audit) { el.innerHTML='<tr><td colspan="5" class="sub">此角色無操作紀錄權限</td></tr>'; return; }
+  el.innerHTML = D.audit.map(r=>
+    `<tr><td>${esc(r['序號'])}</td><td>${esc(r['時間'])}</td><td>${r['操作人'] ? esc(r['操作人']) : '—'}</td><td>${esc(r['動作'])}</td><td class="hash">${r['雜湊'] ? esc(String(r['雜湊']).slice(0,16)) + '…' : '—'}</td></tr>`).join('')
+    || '<tr><td colspan="5">尚無紀錄</td></tr>';
+}
+function verifyChain(){
+  srv('verifyAudit', {}).then(r=>{
+    document.getElementById('verifyMsg').innerHTML = r.ok
+      ? `<span class="pill ok">驗證通過（${r.count} 列）</span>`
+      : `<span class="pill bad">第 ${r.badSeq} 列不符，鏈已被改動</span>`;
+  }).catch(e=>{ document.getElementById('verifyMsg').innerHTML = `<span class="pill bad">${esc(e.message)}</span>`; });
+}
+
+// ---------- 品牌與配色（LOGO 決定頭部位置與系統主色） ----------
+function lumOf(hex){
+  const c = [1,3,5].map(i => parseInt(hex.substr(i,2),16)/255)
+    .map(v => v <= 0.03928 ? v/12.92 : Math.pow((v+0.055)/1.055, 2.4));
+  return 0.2126*c[0] + 0.7152*c[1] + 0.0722*c[2];
+}
+function applyBrand(hex){
+  const L = lumOf(hex);
+  const root = document.documentElement.style;
+  // 頭部文字用黑或白，取對比較高的那個
+  const useBlack = (L + 0.05) / 0.05 > 1.05 / (L + 0.05);
+  root.setProperty('--brand', hex);
+  root.setProperty('--brandText', useBlack ? '#111111' : '#ffffff');
+  // 主色太淺時當強調色會看不見，改用預設藍
+  root.setProperty('--accent', L > 0.85 ? '#1d4ed8' : hex);
+}
+// 從 LOGO 取出最常見的飽和色；忽略透明、近白、灰階像素
+function dominantColor(px){
+  const bins = new Map();
+  for (let i = 0; i < px.length; i += 4){
+    const r = px[i], g = px[i+1], b = px[i+2], a = px[i+3];
+    if (a < 128) continue;
+    const mx = Math.max(r,g,b), mn = Math.min(r,g,b);
+    if (mx > 235 && mn > 235) continue;
+    if (mx - mn < 28) continue;
+    const k = ((r>>4)<<8) | ((g>>4)<<4) | (b>>4);
+    bins.set(k, (bins.get(k)||0) + 1);
+  }
+  if (!bins.size) return '#111111';
+  let best = -1, bestN = 0;
+  bins.forEach((n,k) => { if (n > bestN) { bestN = n; best = k; } });
+  const toHex = v => (v*16+8).toString(16).padStart(2,'0');
+  return '#' + toHex((best>>8)&15) + toHex((best>>4)&15) + toHex(best&15);
+}
+function renderBrand(){
+  const b = D.brand || {};
+  applyBrand(/^#[0-9a-fA-F]{6}$/.test(b.color||'') ? b.color : '#111111');
+  document.getElementById('coName').textContent = b.name || '（尚未設定公司名稱）';
+  const img = document.getElementById('logo');
+  if (b.logoDataUrl){ img.src = b.logoDataUrl; img.style.display = ''; }
+  else { img.removeAttribute('src'); img.style.display = 'none'; }
+}
+
+// ---------- 申請加入（註冊連結） ----------
+let REG_TOKEN = (location.hash.match(/reg=([^&]+)/) || [])[1] || sessionStorage.getItem('regToken') || '';
+if (REG_TOKEN) sessionStorage.setItem('regToken', REG_TOKEN);
+function renderRegister(){
+  const show = !D.role && !!REG_TOKEN;
+  document.getElementById('regBox').style.display = show ? 'block' : 'none';
+  document.querySelectorAll('section').forEach(s => { s.style.display = show ? 'none' : ''; });
+}
+function submitReg(){
+  const name = document.getElementById('regName').value.trim();
+  if (!name){ document.getElementById('regErr').textContent = '請填姓名'; return; }
+  srv('registerRequest', { token: REG_TOKEN, name: name, title: document.getElementById('regTitle').value.trim() })
+    .then(() => {
+      alert('已送出，請等待發起人指派角色');
+      REG_TOKEN = ''; sessionStorage.removeItem('regToken');
+      history.replaceState(null, '', location.pathname);
+      refresh();
+    })
+    .catch(e => { document.getElementById('regErr').textContent = e.message; });
+}
+
+// ---------- 系統設定（發起人） ----------
+let LOGO_B64 = null, LOGO_MIME = null;
+let PERM_DRAFTS = [], PERM_LIST = [];
+function renderSettings(){
+  if (D.role !== '發起人') return;
+  const c = D.company || {};
+  document.getElementById('cName').value = c.companyName || '';
+  document.getElementById('cTax').value = c.taxId || '';
+  document.getElementById('cPhone').value = c.phone || '';
+  document.getElementById('cSheet').value = c.sheetUrl || '';
+  document.getElementById('cProj').value = c.projectNo || '';
+  const saved = /^#[0-9a-fA-F]{6}$/.test(c.brandColor||'') ? c.brandColor : ((D.brand && D.brand.color) || '#111111');
+  document.getElementById('brandPick').value = saved;
+  document.getElementById('logoStatus').textContent = c.hasLogo ? '目前已設定 LOGO（重新上傳即取代）' : '尚未上傳 LOGO';
+  renderPerms();
+}
+function pickLogo(input){
+  const f = input.files && input.files[0];
+  if (!f) return;
+  if (f.type !== 'image/png' && f.type !== 'image/jpeg'){ alert('LOGO 只接受 JPG 或 PNG'); input.value = ''; return; }
+  if (f.size > 300*1024){ alert('LOGO 檔案超過 300KB'); input.value = ''; return; }
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const S = 64, cv = document.createElement('canvas');
+      cv.width = S; cv.height = S;
+      const ctx = cv.getContext('2d');
+      ctx.drawImage(img, 0, 0, S, S);
+      let hex = '#111111';
+      try { hex = dominantColor(ctx.getImageData(0,0,S,S).data); } catch(e) {}
+      document.getElementById('brandPick').value = hex;
+      applyBrand(hex); // 先預覽，儲存後全站生效
+      const prev = document.getElementById('logoPreview');
+      prev.textContent = '';
+      const pi = document.createElement('img');
+      pi.src = reader.result; pi.style.maxHeight = '48px'; pi.style.maxWidth = '200px';
+      prev.appendChild(pi);
+      LOGO_B64 = String(reader.result).split(',')[1];
+      LOGO_MIME = f.type;
+      document.getElementById('logoStatus').textContent = '已選擇：' + f.name + '（尚未上傳，按「儲存公司設定」才會生效）';
+      toast('已選擇 LOGO，請按儲存');
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(f);
+}
+function saveCompany(){
+  const v = id => document.getElementById(id).value.trim();
+  const color = document.getElementById('brandPick').value;
+  act('settingsSave', { companyName: v('cName'), taxId: v('cTax'), phone: v('cPhone'), sheetUrl: v('cSheet'), projectNo: v('cProj'), brandColor: color })
+    .then(ok => {
+      if (ok && LOGO_B64){
+        return act('logoUpload', { b64: LOGO_B64, mime: LOGO_MIME, color: color }).then(r => {
+          if (r){
+            LOGO_B64 = null; LOGO_MIME = null;
+            document.getElementById('logoFile').value = '';
+            document.getElementById('logoPreview').textContent = '';
+          }
+        });
+      }
+    });
+}
+function renderPerms(){
+  PERM_LIST = (D.perms || []).map(p => ({ isNew:false, email:p.email, name:p.name, title:p['職稱'], role:p.role, active:p.active }))
+    .concat(PERM_DRAFTS);
+  const isOn = v => v === true || String(v).toUpperCase() === 'TRUE';
+  document.getElementById('permBody').innerHTML = PERM_LIST.map((p,i) => {
+    const opts = [''].concat(D.roleList || []).map(r =>
+      `<option value="${esc(r)}" ${r === (p.role||'') ? 'selected' : ''}>${esc(r) || '待指派'}</option>`).join('');
+    const active = p.isNew ? false : isOn(p.active);
+    const pending = !p.isNew && !p.role;
+    return `<tr>
+      <td><input id="p${i}-name" value="${esc(p.name||'')}" placeholder="姓名"></td>
+      <td><input id="p${i}-title" value="${esc(p.title||'')}" placeholder="職稱"></td>
+      <td><select id="p${i}-role">${opts}</select>${pending ? ' <span class="pill warn">待指派</span>' : ''}</td>
+      <td><input id="p${i}-email" value="${esc(p.email||'')}" size="26" placeholder="Gmail"></td>
+      <td><label><input type="checkbox" id="p${i}-active" ${active ? 'checked' : ''}> 啟用</label></td>
+      <td><button class="act" onclick="savePerm(${i})">儲存</button></td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="6" class="sub">尚無權限資料</td></tr>';
+}
+function addPermRow(){
+  PERM_DRAFTS.push({ isNew:true, email:'', name:'', title:'', role:'', active:false });
+  renderPerms();
+}
+function savePerm(i){
+  const p = PERM_LIST[i];
+  if (!p) return;
+  const v = s => document.getElementById(`p${i}-${s}`).value.trim();
+  const args = {
+    origEmail: p.isNew ? '' : p.email,
+    email: v('email'), name: v('name'), title: v('title'), role: v('role'),
+    active: document.getElementById(`p${i}-active`).checked
+  };
+  act('permUpsert', args).then(ok => {
+    if (ok && p.isNew){ PERM_DRAFTS = []; renderPerms(); }
+  });
+}
+function copyRegLink(){
+  act('inviteCreate', {}).then(r => {
+    if (!r) return;
+    const url = location.origin + location.pathname + '#reg=' + r.token;
+    const exp = new Date(r.expires).toLocaleString('zh-TW');
+    const ok = () => toast('已複製註冊連結，有效至 ' + exp);
+    if (navigator.clipboard) navigator.clipboard.writeText(url).then(ok, () => prompt('請手動複製註冊連結：', url));
+    else prompt('請手動複製註冊連結：', url);
+  });
+}
+
+// ---------- A｜批量匯入（Excel） ----------
+let XLSX_PROMISE = null;
+function loadXLSX(){
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  if (!XLSX_PROMISE) XLSX_PROMISE = new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+    s.onload = () => res(window.XLSX);
+    s.onerror = () => { XLSX_PROMISE = null; rej(new Error('無法載入 Excel 套件，請檢查網路後再試')); };
+    document.head.appendChild(s);
+  });
+  return XLSX_PROMISE;
+}
+// 欄位與選項一律由後端 CFG.CARD 產生（D.cardDef）；後端未更新時給出明確提示而不是讓程式崩潰
+let IMP_FIELDS = [];
+function flatCard(def){ const out = []; (def || []).forEach(s => s.rows.forEach(r => r.forEach(x => out.push(x)))); return out; }
+function importable(){ return flatCard(D.cardDef).filter(x => x.t !== 'ro' && !x.s && !x.custom); }
+function optsReady(){ return !!(D.cardDef && D.cardDef.length); }
+// 範本由後端即時產生（欄位與選項與後台一致），含資料驗證與下拉選單
+function downloadOnbTemplate(){
+  srv('onboardTemplate', {}).then(r => {
+    const bin = atob(r.b64);
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    const blob = new Blob([arr], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = r.name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }).catch(e => alert(e.message));
+}
+function cellText(v){
+  if (v instanceof Date) return `${v.getFullYear()}-${String(v.getMonth()+1).padStart(2,'0')}-${String(v.getDate()).padStart(2,'0')}`;
+  return String(v == null ? '' : v).trim();
+}
+// 前端只做快速提示（必填、選項、格式）；最終檢查以後端為準
+function validateRow(d){
+  const e = [];
+  IMP_FIELDS.forEach(f => {
+    const v = d[f.k] || '';
+    const need = f.req && (!f.c || d[f.c.k] === f.c.v);
+    if (!v){ if (need) e.push(f.l + '必填'); return; }
+    if (v.length > 200) e.push(f.l + '太長');
+    if (f.opts && !f.opts.includes(v)) e.push(f.l + '選項不正確');
+    if (f.t === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(v)) e.push(f.l + '須為 YYYY-MM-DD');
+    if (f.t === 'num' && !/^\d{1,2}$/.test(v)) e.push(f.l + '須為數字');
+    if (f.t === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) e.push('Email 格式錯誤');
+  });
+  return e;
+}
+function parseImport(aoa){
+  if (!optsReady()) throw new Error('系統資料尚未更新：請確認 GAS 已部署新版本，然後重新整理頁面');
+  if (!aoa.length) throw new Error('檔案是空的');
+  const head = aoa[0].map(h => String(h).trim());
+  const col = {};
+  IMP_FIELDS.forEach(f => {
+    const i = head.indexOf(f.l);
+    if (i < 0) throw new Error('缺少欄位「' + f.l + '」，請使用本系統下載的範本');
+    col[f.k] = i;
+  });
+  const rows = aoa.slice(1)
+    .map((row, i) => ({ line: i + 2, raw: row }))
+    .filter(x => x.raw.some(v => String(v).trim() !== ''));
+  if (rows.length > 200) throw new Error('單次最多匯入 200 筆，目前 ' + rows.length + ' 筆');
+  const out = rows.map(x => {
+    const d = {};
+    IMP_FIELDS.forEach(f => { d[f.k] = cellText(x.raw[col[f.k]]); });
+    return { line: x.line, data: d, errs: validateRow(d) };
+  });
+  // 本檔內重複（Email、姓名加到職日）
+  const seenE = new Map(), seenK = new Map();
+  out.forEach(r => {
+    const e = r.data.email.toLowerCase(), k = r.data.name + '|' + r.data.hire;
+    if (e && seenE.has(e)) { r.errs.push('Email 與第 ' + seenE.get(e) + ' 列重複'); }
+    else seenE.set(e, r.line);
+    if (k !== '|' && seenK.has(k)) { r.errs.push('與第 ' + seenK.get(k) + ' 列姓名與到職日相同'); }
+    else seenK.set(k, r.line);
+  });
+  return out;
+}
+async function pickImport(input){
+  const msg = document.getElementById('impMsg');
+  const f = input.files && input.files[0];
+  IMP_ROWS = []; renderImport();
+  if (!f) { msg.textContent = ''; return; }
+  try {
+    const X = await loadXLSX();
+    const wb = X.read(await f.arrayBuffer(), { type:'array', cellDates:true });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    const aoa = X.utils.sheet_to_json(ws, { header:1, raw:true, defval:'' });
+    IMP_ROWS = parseImport(aoa);
+    const bad = IMP_ROWS.filter(r => r.errs.length).length;
+    msg.textContent = `讀取 ${IMP_ROWS.length} 筆，其中 ${bad} 筆有錯誤。` + (bad ? '請修正後重新上傳。' : '全部通過，可以按「確認匯入」。');
+  } catch(e){ msg.textContent = e.message; }
+  renderImport();
+}
+function renderImport(){
+  const box = document.getElementById('impPreview');
+  const go = document.getElementById('impGo');
+  document.getElementById('impPreviewCard').style.display = IMP_ROWS.length ? '' : 'none';
+  if (!IMP_ROWS.length){ box.textContent = ''; go.disabled = true; return; }
+  go.disabled = IMP_ROWS.some(r => r.errs.length);
+  box.innerHTML = '<table><thead><tr><th>列</th><th>姓名</th><th>所屬公司</th><th>Email</th><th>結果</th></tr></thead><tbody>' +
+    IMP_ROWS.map(r => `<tr><td>${r.line}</td><td>${esc(r.data.name)}</td><td>${esc(r.data.company)}</td><td>${esc(r.data.email)}</td>
+      <td>${r.errs.length ? `<span class="pill bad">${esc(r.errs.join('；'))}</span>` : '<span class="pill ok">可匯入</span>'}</td></tr>`).join('') +
+    '</tbody></table>';
+}
+function runImport(){
+  const rows = IMP_ROWS.map(r => r.data);
+  act('onboardImport', { rows: rows }).then(n => {
+    if (!n) return;
+    IMP_ROWS = []; renderImport();
+    document.getElementById('impFile').value = '';
+    document.getElementById('impMsg').textContent = '';
+    toast('已匯入 ' + n + ' 筆，狀態為待確認');
+    refreshAll();
+  });
+}
+function refreshAll(){ return srv('dashboard', {}).then(d => { D = d; renderAll(); }); }
+
+// ---------- A｜員工資料頁（人事、發起人） ----------
+// 人事與發起人（最高權限）可見員工資料與管制資料
+function isHR(){ return D.role === '人事' || D.role === '發起人'; }
+function isPersonnel(){ return D.role === '人事'; }
+function isCardViewer(){ return D.role === '人事' || D.role === '專案經理'; }
+let CARD = null;
+let ANOM = [];
+// ---------- A｜員工資料頁（人事、發起人） ----------
+const ICONS = {
+  home: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+  logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>',
+  dollar: '<line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
+  file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/>',
+  building: '<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4M8 6h.01M16 6h.01M12 10h.01M12 14h.01M8 10h.01M8 14h.01M16 10h.01M16 14h.01"/>',
+  calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
+  userplus: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/>',
+  chart: '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
+  phone: '<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/>',
+  book: '<path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c0 1 3 3 6 3s6-2 6-3v-5"/>',
+  briefcase: '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>',
+  edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  camera: '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>',
+  printer: '<polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>'
+};
+function ico(name){ return `<span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ''}</svg></span>`; }
+function decorateNav(){
+  document.querySelectorAll('[data-ico]').forEach(el => { if (!el.querySelector('.ico')) el.insertAdjacentHTML('afterbegin', ico(el.dataset.ico)); });
+}
+const DEFAULT_AVATAR = '<svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" fill="#E8EEF7"/><circle cx="60" cy="46" r="22" fill="#A9B8CE"/><path d="M20 120c4-30 20-44 40-44s36 14 40 44z" fill="#A9B8CE"/></svg>';
+const SEC_NAMES = ['基本資料', '通訊與緊急聯絡人', '學經歷與證照', '人事欄位'];
+const SEC_ICONS = ['user', 'phone', 'book', 'briefcase'];
+let EDIT = {}, REVEAL = {}, PENDING_PHOTO = null;
+
+function shortL(l){ return String(l).split('（')[0]; }
+function applies(x){ return !x.c || (CARD.fields[x.c.k] || '') === x.c.v; }
+function fmtTime(iso){
+  if (!iso) return '—';
+  const d = new Date(iso);
+  return isNaN(d) ? String(iso) : d.toLocaleString('zh-TW', { timeZone:'Asia/Taipei', hour12:false });
+}
+// 個資遮蔽：預設只顯示部分，按「顯示個資」才看得到完整內容（會寫入稽核）
+function maskOf(k, v){
+  const s = String(v);
+  if (k === 'idno') return s.slice(0, 1) + '•••••' + s.slice(-3);
+  if (k === 'birth') return '••••-••-••';
+  if (k === 'blood') return '••';
+  if (k === 'regAddr' || k === 'mailAddr') return s.slice(0, 6) + '••••';
+  if (k === 'regTel' || k === 'tel' || k === 'mobile' || k === 'emgTel') return '•••••••' + s.slice(-3);
+  if (k === 'emgName') return s.slice(0, 1) + '•';
+  return '••••';
+}
+function valueOf(x, si){
+  const v = CARD.fields[x.k] || '';
+  if (x.k === 'updatedAt') return esc(fmtTime(v));
+  if (!v) return CARD.missing.includes(x.k) ? '<span class="pill anom">待補</span>' : '—';
+  if (x.s && !REVEAL[si]) return esc(maskOf(x.k, v));
+  return esc(v);
+}
+// 把目前編輯中的輸入值先存回 CARD.fields，避免重繪時遺失
+function collectDom(){
+  flatCard(CARD.sections).forEach(x => { const el = document.getElementById('cf-' + x.k); if (el) CARD.fields[x.k] = el.value; });
+}
+function viewBody(sec, si){
+  const fields = flatCard([sec]).filter(applies);
+  const kv = fields.filter(x => x.t !== 'area');
+  const areas = fields.filter(x => x.t === 'area');
+  let out = '<div class="kv">' + kv.map(x =>
+    `<div class="k">${esc(shortL(x.l))}</div><div class="v${x.s && !REVEAL[si] && CARD.fields[x.k] ? ' mask' : ''}">${valueOf(x, si)}</div>`
+  ).join('') + '</div>';
+  areas.forEach(x => {
+    out += `<div class="subhead">${esc(shortL(x.l))}</div>`;
+    const lines = String(CARD.fields[x.k] || '').split('\n').map(s => s.trim()).filter(Boolean);
+    if (!lines.length) out += CARD.missing.includes(x.k) ? '<span class="pill anom">待補</span>' : '<div class="sub" style="margin:0">—</div>';
+    else out += lines.map(line => {
+      const p = line.split('｜').map(s => s.trim());
+      return `<div class="listItem"><div class="t">${esc(p[0])}</div>${p.length > 1 ? `<div class="m">${esc(p.slice(1).join(' · '))}</div>` : ''}</div>`;
+    }).join('');
+  });
+  return out;
+}
+function editBody(sec, si, miss){
+  const fields = flatCard([sec]).filter(applies);
+  return `<div class="ecEdit">` + fields.map(x =>
+    `<div class="${x.t === 'area' ? 'wide' : ''}"><label class="f">${esc(shortL(x.l))}${x.s ? ' <span class="pill info">個資</span>' : ''}${miss.has(x.k) ? ' <span class="pill anom">待補</span>' : ''}</label>${fieldCtl(x, CARD.fields[x.k] || '')}</div>`
+  ).join('') + `</div>
+  <div class="ecFoot"><button class="act ghost" onclick="cancelEdit(${si})">取消</button><button class="act" onclick="saveSection(${si})">儲存</button></div>`;
+}
+function ecardHtml(sec, si, miss){
+  const isEdit = !!EDIT[si];
+  const hasSens = flatCard([sec]).some(x => x.s);
+  const acts = isEdit ? '' :
+    (hasSens && isPersonnel() ? `<button class="act ghost" onclick="toggleReveal(${si})">${REVEAL[si] ? '隱藏個資' : '顯示個資'}</button>` : '') +
+    (isPersonnel() ? `<button class="act ghost" onclick="toggleEdit(${si})">${ico('edit')}編輯</button>` : '');
+  return `<div class="ecard">
+    <div class="ecHead"><div class="ecTitle">${ico(SEC_ICONS[si])}${esc(SEC_NAMES[si])}</div><div class="ecActs">${acts}</div></div>
+    ${isEdit ? editBody(sec, si, miss) : viewBody(sec, si)}
+  </div>`;
+}
+function renderCard(){
+  const box = document.getElementById('cardArea');
+  if (!CARD){ box.innerHTML = ''; return; }
+  const miss = new Set(CARD.missing);
+  const ok = miss.size === 0;
+  const name = CARD.fields.name || '';
+  const isActive = CARD.status === '已結案';
+  let html = `
+    <div class="epTop">
+      <div class="epTitle">員工資料</div>
+      <div class="ecActs">
+        ${isPersonnel() ? `<button class="act teal" onclick="toggleEditAll()">${ico('edit')}編輯資料</button>` : ''}
+        <button class="act ghost" ${ok ? '' : 'disabled'} onclick="printCard()">${ico('printer')}列印資料</button>
+      </div>
+    </div>
+    ${ok ? '' : `<div class="anomBanner">還有 ${miss.size} 項資料待補，補齊後才能列印或匯出。</div>`}
+    <div class="hero">
+      <div class="photoBox">${CARD.photo ? `<img src="${CARD.photo}" alt="${esc(name)}">` : DEFAULT_AVATAR}
+        ${isPersonnel() ? `<button class="camBtn" title="上傳或更換照片" onclick="pickPhoto()">${ico('camera')}</button>` : ''}
+      </div>
+      <input type="file" id="photoFile" accept="image/*" style="display:none" onchange="pickedPhoto(this)">
+      <div class="heroInfo">
+        <div class="heroName">${esc(name)}<span class="pill ${isActive ? 'ok' : 'warn'}">${isActive ? '在職' : esc(CARD.status)}</span>${CARD.fields.workType ? `<span class="pill info">${esc(CARD.fields.workType)}</span>` : ''}</div>
+        <div class="heroLine"><span class="k">員工編號</span><b>${esc(CARD.fields.empNo || '尚未配號')}</b><span class="sep">｜</span><span class="k">職稱</span>${esc(CARD.fields.title || '—')}</div>
+        <div class="heroLine">${ico('building')}${esc(CARD.fields.company || '—')}<span class="sep">｜</span>${esc(CARD.fields.dept || '—')}</div>
+        <div class="heroLine"><span class="k">到職日期</span>${esc(CARD.fields.hire || '—')}<span class="sep">｜</span><span class="k">計薪方式</span>${esc(CARD.fields.pay || '—')}</div>
+      </div>
+    </div>
+    <div class="ecGrid">${CARD.sections.map((sec, si) => ecardHtml(sec, si, miss)).join('')}</div>
+    <div id="cardExtra">${extraHtml()}</div>
+    <div class="epFoot">
+      <span>${ico('clock')}資料最後更新：${esc(fmtTime(CARD.updatedAt))}</span>
+      <span>最後更新人員：${esc(CARD.updatedBy || '—')}</span>
+      <span class="grow"></span>
+      <button class="act ghost" onclick="openLogs()">查看異動紀錄</button>
+      <button class="act ghost" onclick="openSign('${ja(CARD.id)}')">物品簽收單</button>
+      ${isPersonnel() ? `<button class="act ghost" ${ok ? '' : 'disabled'} onclick="exportCardXlsx()">匯出 Excel</button>` : ''}
+      <button class="act" ${ok ? '' : 'disabled'} onclick="printCard()">${ico('printer')}列印員工資料</button>
+      <button class="act ghost" onclick="closeCard()">回到主頁</button>
+    </div>`;
+  box.innerHTML = html;
+}
+function toggleEdit(si){ collectDom(); EDIT[si] = !EDIT[si]; renderCard(); }
+function cancelEdit(si){ collectDom(); EDIT[si] = false; renderCard(); }
+function toggleEditAll(){
+  collectDom();
+  const on = !CARD.sections.every((_, i) => EDIT[i]);
+  CARD.sections.forEach((_, i) => { EDIT[i] = on; });
+  renderCard();
+}
+function toggleReveal(si){
+  if (!REVEAL[si]) srv('cardLog', { id: CARD.id, type: '顯示個資' }).catch(() => {});
+  collectDom();
+  REVEAL[si] = !REVEAL[si];
+  renderCard();
+}
+// 重新讀取資料卡；保留其他區塊尚未儲存的編輯內容
+function refreshCard(keepSi){
+  collectDom();
+  const keep = {};
+  CARD.sections.forEach((sec, i) => { if (EDIT[i] && i !== keepSi) flatCard([sec]).forEach(x => { keep[x.k] = CARD.fields[x.k]; }); });
+  return srv('cardData', { id: CARD.id }).then(c => {
+    Object.assign(c.fields, keep);
+    c.docs = CARD.docs; c.hist = CARD.hist;
+    CARD = c;
+    renderCard();
+  });
+}
+function loadCard(idE){
+  const id = dj(idE);
+  EDIT = {}; REVEAL = {};
+  srv('cardData', { id: id }).then(c => { CARD = c; renderCard(); showOnbPane('pCard'); loadCardExtra(); }).catch(e => alert(e.message));
+}
+// ---------- 資料卡歷程：入職文件、薪資與異動、獎懲與事件、離職紀錄 ----------
+function extraCard(title, body){ return `<div class="xcard"><div class="xtitle">${title}</div>${body}</div>`; }
+function extraHtml(){
+  const id = ja(CARD.id);
+  const docs = CARD.docs;
+  const docBody = docs === undefined ? '<div class="sub">載入中…</div>' : docs === null ? '<div class="sub">此角色無入職文件檢視權限</div>' : (docs.length ? docs.map(d => `
+    <div class="docRow">
+      <div><div class="docName">${esc(d.name)}${d.sens ? ' <span class="pill info">管制</span>' : ''}</div>
+        <div class="sub" style="margin:2px 0 0">${d.uploaded ? esc(d.fileName || '已上傳') + ' · ' + esc(fmtTime(d.at)) + ' · ' + esc(d.by) : '尚未上傳'}</div></div>
+      <div>${d.uploaded ? '<span class="pill ok">已上傳</span>' : '<span class="pill warn">未上傳</span>'}</div>
+      <div class="docActs">
+        ${d.uploaded && d.canView ? `<button class="act ghost" onclick="viewDoc('${id}','${ja(d.name)}')">檢視</button>` : (d.uploaded ? '<span class="sub">管制文件，僅人事可檢視</span>' : '')}
+        <label class="act ghost" style="cursor:pointer">上傳<input type="file" accept=".jpg,.jpeg,.png,.pdf" style="display:none" onchange="uploadDoc('${id}','${ja(d.name)}',this)"></label>
+      </div></div>`).join('') : '<div class="sub">此公司尚未設定入職文件</div>');
+  const h = CARD.hist;
+  let compBody;
+  if (!h) compBody = '<div class="sub">載入中…</div>';
+  else if (!h.compAllowed) compBody = '<div class="sub">此角色無薪資檢視權限</div>';
+  else if (h.compLocked) compBody = `<div class="sub">薪資歷程需先通過二次密碼 <button class="act ghost" onclick="unlockCardComp()">輸入二次密碼</button></div>`;
+  else compBody = h.comp.length ? `<table><thead><tr><th>職等</th><th>年資本俸</th><th>工資小計</th><th>合計</th><th>狀態</th><th>簽回時間</th></tr></thead><tbody>` +
+    h.comp.slice().reverse().map(c => `<tr><td>${esc(c.grade)}</td><td>${Number(c.base || 0).toLocaleString()}</td><td>${Number(c.fixed).toLocaleString()}</td><td>${Number(c.total || 0).toLocaleString()}</td>
+      <td><span class="pill ${c.status === '現行有效' ? 'ok' : (c.status.startsWith('草案') ? 'warn' : 'info')}">${esc(c.status)}</span></td><td>${esc(c.signedAt ? fmtTime(c.signedAt) : '—')}</td></tr>`).join('') + '</tbody></table>'
+    : '<div class="sub">尚無薪資紀錄</div>';
+  const salaryBtn = h && h.compAllowed ? `<div style="margin-top:10px"><button class="act ghost" onclick="goCompFor('${esc(CARD.fields.empNo || '')}')">前往薪資試算（調薪）</button></div>` : '';
+  let evBody;
+  if (!h) evBody = '<div class="sub">載入中…</div>';
+  else evBody = h.events.length ? `<table><thead><tr><th>事件日期</th><th>類型</th><th>事實</th><th>狀態</th><th>點數</th></tr></thead><tbody>` +
+    h.events.slice().reverse().map(e => `<tr><td>${esc(e.date || '—')}</td><td>${esc(e.type)}</td><td>${esc(e.facts)}</td><td><span class="pill ${e.status === '已核定' ? 'ok' : (e.status === '待核定' ? 'warn' : 'bad')}">${esc(e.status)}</span></td><td>${e.points === null ? '（隱藏）' : (e.points > 0 ? '+' : '') + e.points}</td></tr>`).join('') + '</tbody></table>'
+    : '<div class="sub">尚無獎懲或在職事件</div>';
+  let offBody;
+  if (!h) offBody = '<div class="sub">載入中…</div>';
+  else offBody = h.offs.length ? `<table><thead><tr><th>離職類型</th><th>生效日</th><th>狀態</th></tr></thead><tbody>` +
+    h.offs.map(f => `<tr><td>${esc(f.type)}</td><td>${esc(f.date)}</td><td>${esc(f.status)}</td></tr>`).join('') + '</tbody></table>'
+    : '<div class="sub">尚無離職紀錄</div>';
+  return extraCard('入職文件（上傳）', `<div class="sub" style="margin-bottom:6px">依物品簽收單的文件清單上傳；上傳後簽收單的「已繳交」自動勾選。</div>${docBody}`)
+    + extraCard('薪資與異動歷程', compBody + salaryBtn)
+    + extraCard('獎懲與在職事件歷程', evBody)
+    + extraCard('離職紀錄', offBody);
+}
+function loadCardExtra(){
+  if (!CARD) return;
+  const id = CARD.id;
+  srv('docList', { id }).catch(() => null).then(d => {
+    if (!CARD || CARD.id !== id) return;
+    CARD.docs = d;
+    return srv('cardHistory', { id }).catch(() => ({ compAllowed: false, events: [], offs: [] })).then(h => {
+      if (!CARD || CARD.id !== id) return;
+      CARD.hist = h; renderCard();
+    });
+  });
+}
+function uploadDoc(idE, nameE, input){
+  const file = input.files && input.files[0];
+  input.value = '';
+  if (!file) return;
+  if (file.size > 10 * 1024 * 1024) { alert('檔案超過 10MB，請縮小後再上傳'); return; }
+  const reader = new FileReader();
+  reader.onload = () => {
+    const b64 = String(reader.result).split(',')[1] || '';
+    srv('docUpload', { id: dj(idE), name: dj(nameE), b64, fileName: file.name })
+      .then(() => { toast('文件已上傳'); loadCardExtra(); })
+      .catch(e => alert(e.message));
+  };
+  reader.readAsDataURL(file);
+}
+function viewDoc(idE, nameE){
+  srv('docGet', { id: dj(idE), name: dj(nameE) }).then(r =>
+    fetch(r.dataUrl).then(x => x.blob()).then(b => window.open(URL.createObjectURL(b), '_blank'))
+  ).catch(e => alert(e.message));
+}
+function unlockCardComp(){
+  const pw = prompt('請輸入二次密碼（解鎖 15 分鐘）');
+  if (!pw) return;
+  srv('unlockSecond', { pw }).then(() => loadCardExtra()).catch(e => alert(e.message));
+}
+function goCompFor(empNo){
+  goTab('comp');
+  setTimeout(() => { const el = document.getElementById('sEmp'); if (el) el.value = empNo; }, 60);
+}
+
+function closeCard(){ CARD = null; EDIT = {}; REVEAL = {}; showOnbPane('pHome'); }
+function saveSection(si){
+  const sec = CARD.sections[si];
+  const args = { id: CARD.id };
+  flatCard([sec]).forEach(x => {
+    if (x.t === 'ro') return;
+    const el = document.getElementById('cf-' + x.k);
+    if (el) args[x.k] = el.value.trim();
+  });
+  act('cardSave', args, false).then(r => {
+    if (!r) return;
+    EDIT[si] = false;
+    toast(r.missing ? `已儲存，尚待補 ${r.missing} 項` : '已儲存，資料完整');
+    refreshCard(si).then(() => loadAnomaly());
+  });
+}
+// 照片：選檔 → 以正方形裁切並壓縮 → 預覽確認 → 上傳
+function pickPhoto(){ document.getElementById('photoFile').click(); }
+function squareJpeg(file, px){
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const s = Math.min(img.width, img.height);
+      const c = document.createElement('canvas');
+      c.width = c.height = px;
+      c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, px, px);
+      res(c.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('無法讀取這張圖片，請換一張')); };
+    img.src = url;
+  });
+}
+async function pickedPhoto(input){
+  const f = input.files && input.files[0];
+  input.value = '';
+  if (!f) return;
+  if (f.size > 10 * 1024 * 1024) { alert('照片超過 10MB，請換一張較小的照片'); return; }
+  try {
+    const dataUrl = await squareJpeg(f, 320);
+    if (dataUrl.length * 0.75 > 300 * 1024) { alert('照片壓縮後仍超過 300KB，請換一張照片'); return; }
+    PENDING_PHOTO = dataUrl;
+    openModal(`<h2>預覽照片</h2><div class="sub">系統會置中裁切成正方形，顯示於員工資料與列印版面。</div>
+      <div class="previewBox"><img src="${dataUrl}" alt=""></div>
+      <div class="ecFoot"><button class="act ghost" onclick="closeModal()">取消</button><button class="act" onclick="confirmPhoto()">儲存照片</button></div>`);
+  } catch (e) { alert(e.message); }
+}
+function confirmPhoto(){
+  if (!PENDING_PHOTO) return;
+  const b64 = PENDING_PHOTO.split(',')[1];
+  act('photoUpload', { id: CARD.id, b64: b64 }, false).then(r => {
+    if (!r) return;
+    PENDING_PHOTO = null;
+    closeModal();
+    CARD.photo = 'data:image/jpeg;base64,' + b64;
+    renderCard();
+    toast('照片已儲存');
+  });
+}
+function openModal(html){
+  document.getElementById('modalBox').innerHTML = html;
+  document.getElementById('modalBg').classList.add('on');
+}
+function closeModal(){
+  document.getElementById('modalBg').classList.remove('on');
+  document.getElementById('modalBox').innerHTML = '';
+}
+function openLogs(){
+  srv('cardLogs', { id: CARD.id }).then(list => {
+    openModal(`<div class="cardHead"><div><h2>異動紀錄</h2><div class="sub">${esc(CARD.fields.name || '')}　${esc(CARD.fields.empNo || '')}</div></div>
+      <button class="act ghost" onclick="closeModal()">關閉</button></div>
+      <table><thead><tr><th>時間</th><th>操作人</th><th>動作</th><th>內容</th></tr></thead><tbody>
+      ${list.map(r => `<tr><td>${esc(fmtTime(r.time))}</td><td>${esc(r.actor)}</td><td>${esc(r.action)}</td><td class="hash">${esc(r.detail)}</td></tr>`).join('') || '<tr><td colspan="4" class="sub">尚無紀錄</td></tr>'}
+      </tbody></table>`);
+  }).catch(e => alert(e.message));
+}
+// 列印：沿用系統配色與版面（深藍標題列、照片與人員摘要、雙欄卡片），A4 單頁優先
+function printCard(){
+  if (!CARD || CARD.missing.length) return;
+  collectDom();
+  const f = CARD.fields;
+  const photo = CARD.photo ? `<img src="${CARD.photo}" alt="">` : DEFAULT_AVATAR;
+  const kvRows = sec => flatCard([sec]).filter(applies).filter(x => x.t !== 'area').map(x => {
+    let v = CARD.fields[x.k] || '—';
+    if (x.k === 'updatedAt') v = fmtTime(CARD.fields[x.k]);
+    return `<div class="k">${esc(shortL(x.l))}</div><div class="v">${esc(v)}</div>`;
+  }).join('');
+  const areaRows = sec => flatCard([sec]).filter(applies).filter(x => x.t === 'area').map(x => {
+    const lines = String(CARD.fields[x.k] || '').split('\n').map(s => s.trim()).filter(Boolean);
+    return `<div class="sub2">${esc(shortL(x.l))}</div>` + (lines.length
+      ? lines.map(l => `<div class="item">${esc(l).replace('｜', ' · ')}</div>`).join('')
+      : '<div class="v">—</div>');
+  }).join('');
+  const cards = CARD.sections.map((sec, i) =>
+    `<div class="pr-card"><div class="ct">${esc(SEC_NAMES[i])}</div><div class="kv">${kvRows(sec)}</div>${areaRows(sec)}</div>`
+  ).join('');
+  document.getElementById('cardPrint').innerHTML = `
+    <div class="pr-band"><div><div class="t">員工資料</div><div class="s">${esc(f.company || '')}</div></div>
+      <div class="s">列印日期 ${new Date().toLocaleDateString('zh-TW')}</div></div>
+    <div class="pr-hero">
+      <div class="pr-photo">${photo}</div>
+      <div class="pr-info">
+        <div class="nm">${esc(f.name || '')} <span class="st">${esc(CARD.status === '已結案' ? '在職' : CARD.status)}</span></div>
+        <div class="ln"><span>員工編號</span> <b>${esc(f.empNo || '')}</b>　<span>職稱</span> ${esc(f.title || '—')}　<span>職等</span> ${esc(f.grade || '—')}</div>
+        <div class="ln"><span>部門</span> ${esc(f.dept || '—')}　<span>工作類別</span> ${esc(f.workType || '—')}</div>
+        <div class="ln"><span>到職日期</span> ${esc(f.hire || '—')}　<span>計薪方式</span> ${esc(f.pay || '—')}</div>
+      </div>
+    </div>
+    <div class="pr-grid">${cards}</div>
+    <div class="pr-foot">
+      <div>資料最後更新：${esc(fmtTime(CARD.updatedAt))}　最後更新人員：${esc(CARD.updatedBy || '—')}</div>
+      <div class="sig"><span>員工簽名</span><i></i></div><div class="sig"><span>人事確認</span><i></i></div>
+      <div class="src">來源：WORKERSSS.（人事專案管理系統）</div>
+    </div>`;
+  srv('cardLog', { id: CARD.id, type: '列印' }).catch(() => {});
+  printPrep('print-card');
+}
+// 頂部搜尋：依姓名或員工編號找人，點選即開啟資料頁
+function searchEmp(){
+  const q = document.getElementById('empSearch').value.trim().toLowerCase();
+  const box = document.getElementById('searchRes');
+  if (!q || !D.onboard) { box.classList.remove('on'); box.innerHTML = ''; return; }
+  const hits = D.onboard.filter(o => String(o['姓名'] || '').toLowerCase().includes(q) || String(o['員工編號'] || '').toLowerCase().includes(q)).slice(0, 8);
+  box.innerHTML = hits.map(o => `<button onclick="openFromSearch('${ja(o.id)}')"><span>${esc(o['姓名'])}</span><span class="sub" style="margin:0">${esc(o['員工編號'] || '未配號')}</span></button>`).join('')
+    || '<div class="sub" style="padding:10px 12px;margin:0">找不到符合的員工</div>';
+  box.classList.add('on');
+}
+function openFromSearch(idE){
+  document.getElementById('searchRes').classList.remove('on');
+  document.getElementById('empSearch').value = '';
+  goTab('onb');
+  loadCard(idE);
+}
+// 右上角鈴鐺：回到員工管理主頁的待處理清單
+function goPending(){
+  goTab('onb');
+  document.getElementById('pendFilter').value = 'all';
+  showOnbPane('pHome');
+}
+function updateBell(){
+  const n = (D.onboard || []).filter(o => o['狀態'] === '待確認' || o['狀態'] === '已配號').length + (isHR() ? ANOM.length : 0);
+  const el = document.getElementById('bellN');
+  if (!el) return;
+  el.textContent = n > 99 ? '99+' : n;
+  el.style.display = n ? '' : 'none';
+}
+
+function fieldCtl(x, val){
+  const id = 'cf-' + x.k;
+  if (x.t === 'ro') return `<div>${val ? esc(val) : '<span class="sub" style="margin:0">系統自動</span>'}</div>`;
+  if (x.t === 'select') return `<select id="${id}" style="width:100%"><option value="">請選擇</option>${(x.opts||[]).map(o => `<option value="${esc(o)}" ${o === val ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+  if (x.t === 'date') return `<input type="date" id="${id}" value="${esc(val)}" style="width:100%">`;
+  if (x.t === 'num') return `<input type="number" min="0" max="99" id="${id}" value="${esc(val)}" style="width:100%">`;
+  if (x.t === 'area') return `<textarea id="${id}" rows="3" style="width:100%">${esc(val)}</textarea>`;
+  return `<input id="${id}" value="${esc(val)}" style="width:100%">`;
+}
+
+async function exportCardXlsx(){
+  if (!CARD || CARD.missing.length) return;
+  try {
+    const X = await loadXLSX();
+    const aoa = [['欄位', '內容']];
+    CARD.sections.forEach(sec => {
+      aoa.push([sec.t, '']);
+      flatCard([sec]).forEach(x => aoa.push([x.l, CARD.fields[x.k] || '']));
+    });
+    const wb = X.utils.book_new();
+    const ws = X.utils.aoa_to_sheet(aoa);
+    ws['!cols'] = [{wch:24}, {wch:60}];
+    X.utils.book_append_sheet(wb, ws, '員工資料卡');
+    X.writeFile(wb, '資料卡_' + (CARD.fields.empNo || CARD.fields.name) + '.xlsx');
+    srv('cardLog', { id: CARD.id, type: 'Excel' }).catch(() => {});
+  } catch(e){ alert(e.message); }
+}
+
+// 入職頁的三個子頁
+function showOnbPane(p){
+  document.querySelectorAll('#onb .pane').forEach(x => x.classList.toggle('on', x.id === p));
+  document.querySelectorAll('#onb .subnav button').forEach(b => b.classList.toggle('on', b.dataset.pane === p));
+  document.querySelector('#onb .subnav').style.display = (p === 'pCard' || p === 'pSign') ? 'none' : '';
+  if (p === 'pHome') loadMetrics();
+  if (p === 'pDetail') renderOnb();
+  if (p === 'pAnom') loadAnomaly();
+  window.scrollTo({ top: 0 });
+}
+async function loadAnomaly(){
+  if (!isHR()) { ANOM = []; renderAnom(); renderPending(); return; }
+  try { ANOM = await srv('cardMissingAll', {}); } catch(e){ ANOM = []; }
+  renderAnom(); renderPending();
+}
+function renderAnom(){
+  const el = document.getElementById('anomBody');
+  if (!isHR()){ el.innerHTML = '<tr><td colspan="5" class="sub">資料異常管理僅人事可見</td></tr>'; return; }
+  el.innerHTML = ANOM.map(a => {
+    const head = a.missing.slice(0, 3).map(m => `<span class="pill anom">${esc(m)}</span>`).join(' ');
+    const more = a.missing.length > 3 ? ` <span class="pill anom" title="${esc(a.missing.join('、'))}">+${a.missing.length - 3}</span>` : '';
+    return `<tr><td>${esc(a.name)}</td><td>${esc(a.empNo || '—')}</td><td>${esc(a.status)}</td>
+    <td>${head}${more}</td>
+    <td><button class="act ghost" onclick="loadCard('${ja(a.id)}')">補資料卡</button></td></tr>`;
+  }).join('') || '<tr><td colspan="5">目前沒有待補資料</td></tr>';
+}
+function fillYearOptions(){
+  const sel = document.getElementById('mYear');
+  if (sel.options.length) return;
+  const y = new Date().getFullYear();
+  for (let i = 0; i < 5; i++){ const o = document.createElement('option'); o.value = y - i; o.textContent = (y - i) + ' 年'; sel.appendChild(o); }
+}
+async function loadMetrics(){
+  if (!D.onboard) return;
+  fillYearOptions();
+  const year = document.getElementById('mYear').value;
+  try {
+    const m = await srv('homeMetrics', { year: year });
+    document.getElementById('mTotal').textContent = m.headcount;
+    document.getElementById('mGender').textContent = m.male + ' ： ' + m.female;
+    document.getElementById('mGenderSub').textContent = `男 ${m.male}｜女 ${m.female}｜其他或不透露 ${m.other}`;
+    document.getElementById('mRate').textContent = m.rate === null ? '—' : m.rate + '%';
+    document.getElementById('mRateSub').textContent = `${m.year} 年離職 ${m.leaves} 人，平均在職 ${m.avg} 人`;
+  } catch(e){ document.getElementById('mRateSub').textContent = e.message; }
+}
+function renderPending(){
+  const f = document.getElementById('pendFilter') ? document.getElementById('pendFilter').value : 'all';
+  const rows = [];
+  (D.onboard || []).forEach(o => {
+    if (o['狀態'] === '待確認' && (f === 'all' || f === 'onb')) rows.push({ cat:'<span class="pill warn">入職待確認</span>', name:o['姓名'], no:o['員工編號'] || '—', text:'人事確認：配發正式編號', go:'pDetail' });
+    if (o['狀態'] === '已配號' && (f === 'all' || f === 'sign')) rows.push({ cat:'<span class="pill warn">待簽收結案</span>', name:o['姓名'], no:o['員工編號'] || '—', text:'物品簽收並結案', go:'pDetail' });
+  });
+  if (isHR() && (f === 'all' || f === 'anom')) ANOM.forEach(a => rows.push({
+    cat:'<span class="pill anom">資料待補</span>', name:a.name, no:a.empNo || '—',
+    text:`<span title="${esc(a.missing.join('、'))}">缺 ${a.missing.length} 項</span>`, go:'pAnom'
+  }));
+  document.getElementById('pendBody').innerHTML = rows.map(r =>
+    `<tr><td>${r.cat}</td><td>${esc(r.name)}</td><td>${esc(r.no)}</td><td>${r.text}</td><td><button class="act ghost" onclick="showOnbPane('${r.go}')">前往</button></td></tr>`
+  ).join('') || '<tr><td colspan="5" class="sub">目前沒有待處理事項</td></tr>';
+}
+function seniorityOf(hire){
+  if (!hire) return '—';
+  const h = new Date(hire + 'T00:00:00'), now = todayTW();
+  let m = (now.getFullYear() - h.getFullYear()) * 12 + (now.getMonth() - h.getMonth());
+  if (now.getDate() < h.getDate()) m -= 1;
+  if (m < 0) return '未到職';
+  return Math.floor(m / 12) + ' 年 ' + (m % 12) + ' 個月';
+}
+const STATUS_ORDER = { '待確認': 0, '已配號': 1, '已結案': 2 };
+function renderOnb(){
+  if (!D.onboard) { document.getElementById('onbBody').innerHTML = '<tr><td colspan="8" class="sub">此角色無入職資料權限</td></tr>'; document.getElementById('onbSign').innerHTML = ''; return; }
+  const list = D.onboard.slice();
+  const sortBy = document.getElementById('sortBy').value;
+  const gradeIdx = g => { const i = ((D.opts || {}).grade || []).indexOf(g); return i < 0 ? 999 : i; };
+  if (sortBy === 'seniority') list.sort((a, b) => String(a['到職日'] || '9999').localeCompare(String(b['到職日'] || '9999')));
+  if (sortBy === 'grade') list.sort((a, b) => gradeIdx(a.grade) - gradeIdx(b.grade));
+  if (sortBy === 'status') list.sort((a, b) => (STATUS_ORDER[a['狀態']] ?? 9) - (STATUS_ORDER[b['狀態']] ?? 9));
+  document.getElementById('onbBody').innerHTML = list.map(o => {
+    const st = o['狀態'];
+    const pill = st === '已配號' || st === '已結案' ? 'ok' : 'warn';
+    const co = o['事業體'];
+    const form = st === '待確認' ? `
+      <select id="co-${esc(o.id)}"><option value="">事業體</option><option value="TC">太綺水電 TC</option></select>
+      <input type="date" id="hd-${esc(o.id)}">
+      <button class="act" onclick="confirmOnb('${ja(o.id)}')">人事確認</button>` : '';
+    const card = isCardViewer() ? ` <button class="act ghost" onclick="loadCard('${ja(o.id)}')">資料卡</button>` : '';
+    return `<tr><td>${esc(o['姓名'])}</td><td>${co ? esc((D.ceilings[co] || {}).name || co) : '—'}</td><td>${esc(o['到職日'] || '—')}</td>
+      <td>${esc(seniorityOf(o['到職日']))}</td><td>${esc(o.grade || '—')}</td>
+      <td><span class="pill ${pill}">${esc(st)}</span></td><td>${esc(o['員工編號'] || '—')}</td><td>${form}${card}</td></tr>`;
+  }).join('');
+  document.getElementById('onbSign').innerHTML = D.onboard.filter(o => o['狀態'] === '已配號').map(o =>
+    `<div class="card"><strong>${esc(o['姓名'])}（${esc(o['員工編號'])}）</strong>　勾選物品：${String(o['物品'] || '').split('、').map(a => `<label><input type="checkbox"> ${esc(a)}</label>`).join(' ')}
+     <button class="act ghost" onclick="openSign('${ja(o.id)}')">簽收單</button>
+     <button class="act" onclick="closeOnb('${ja(o.id)}')">簽收完成（結案）</button></div>`).join('') || '<div class="sub">尚無待簽收的員工</div>';
+}
+
+// ---------- 表單模板（人事後台調整） ----------
+const TPL_CORE = ['empNo', 'name', 'company', 'hire'];
+const TPL_SEC_NAMES = ['一、基本資料', '二、通訊與緊急聯絡人', '三、學經歷、證照', '四、人事欄位'];
+const TPL_TYPE_NAME = { text:'文字', area:'多行文字', select:'下拉選單', date:'日期', num:'數字', phone:'電話', email:'Email', idno:'身分證字號', ro:'系統自動' };
+const TPL_OPT_LABEL = { gender:'性別', nationality:'國籍', marital:'婚姻', blood:'血型', relation:'緊急聯絡人關係', schoolStatus:'修學狀態', edu:'最高學歷', mil:'兵役', yn:'是／否（管理職）', pay:'計薪方式', dept:'部門', workType:'工作類別', grade:'職等', level:'等級', signDocs:'簽收文件清單', signItems:'簽收物品清單', offType:'離職類型' };
+// 人事流程說明中，系統原本沒有、可以作為自訂欄位補上的項目（不會自動加入，要人事按下才加）
+const TPL_SUGGEST = [
+  { l:'出生地', sec:0, t:'text' },
+  { l:'轉帳銀行', sec:0, t:'text', s:true },
+  { l:'轉帳帳號', sec:0, t:'text', s:true },
+  { l:'日夜間部', sec:2, t:'select', opts:['日間部', '夜間部', '不適用'] },
+  { l:'就學起迄', sec:2, t:'text' },
+  { l:'服役期間', sec:2, t:'text' },
+  { l:'勞保加保日期', sec:3, t:'date' }
+];
+let TPL_DRAFT = null;
+function tplDraft(){
+  if (!TPL_DRAFT && D.tplEdit) {
+    const ov = D.tplEdit.ov || {};
+    TPL_DRAFT = { card: { fields: JSON.parse(JSON.stringify(ov.fields || {})), custom: JSON.parse(JSON.stringify(ov.custom || [])) }, opts: {} };
+  }
+  return TPL_DRAFT;
+}
+function tplFieldSet(k, prop, v){
+  const d = tplDraft();
+  d.card.fields[k] = d.card.fields[k] || {};
+  d.card.fields[k][prop] = v;
+}
+function tplCustomSet(i, prop, v){
+  const d = tplDraft();
+  d.card.custom[i][prop] = v;
+  if (prop === 't') renderTplCustom();
+}
+function tplOptSet(k, text){ tplDraft().opts[k] = text.split('\n').map(s => s.trim()).filter(Boolean); renderTplOpts(); }
+function swt(label, checked, disabled, js){
+  return `<label class="sw ${disabled ? 'dis' : ''}"><input type="checkbox" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''} onchange="${js}"><span class="track"></span>${label}</label>`;
+}
+// 清單編輯：scope 'o' 為系統選項清單（key 為鍵名），scope 'c' 為自訂欄位（key 為索引）
+function listRef(scope, key){
+  const d = tplDraft();
+  if (scope === 'c') { const c = d.card.custom[key]; c.opts = c.opts || []; return c.opts; }
+  if (!d.opts[key]) d.opts[key] = (D.opts[key] || []).slice();
+  return d.opts[key];
+}
+function tplListEdit(scope, key, j, op, v){
+  const L = listRef(scope, key);
+  if (op === 'add') L.push('');
+  else if (op === 'del') L.splice(j, 1);
+  else L[j] = v;
+  renderTplOpts();
+  if (scope === 'c') renderTplCustom();
+}
+function renderTplFields(){
+  const d = tplDraft(); if (!d) return;
+  document.getElementById('tplFields').innerHTML = D.tplEdit.base.map((sec, si) => {
+    const rows = [].concat(...sec.rows);
+    return `<details class="tplSec" ${si === 0 ? 'open' : ''}>
+      <summary><span>${esc(sec.t)}</span><span class="chip">${rows.length} 題</span></summary>
+      <div class="tplBody">` + rows.map(x => {
+        const o = d.card.fields[x.k] || {};
+        const core = TPL_CORE.indexOf(x.k) >= 0;
+        const shown = core || !o.hide;
+        const req = core || (o.req !== undefined ? !!o.req : !!x.req);
+        const sysAuto = x.t === 'ro';
+        return `<div class="qcard ${shown ? '' : 'off'}">
+          <div class="qhead">
+            <input class="qtitle" value="${esc(o.l !== undefined ? o.l : x.l)}" onchange="tplFieldSet('${x.k}','l',this.value)">
+            <span class="chip">${esc(TPL_TYPE_NAME[x.t] || x.t)}${x.s ? ' · 管制' : ''}${x.c ? ' · 條件必填' : ''}</span>
+          </div>
+          <div class="qmeta">
+            <span class="sub" style="margin:0">代碼 ${esc(x.k)}${core ? ' · 核心欄位，不可隱藏' : ''}</span>
+            <div class="qtog">
+              ${swt('顯示', shown, core, `tplFieldSet('${x.k}','hide',!this.checked);renderTplFields()`)}
+              ${swt('必填', req, sysAuto || core, `tplFieldSet('${x.k}','req',this.checked)`)}
+            </div>
+          </div></div>`;
+      }).join('') + `</div></details>`;
+  }).join('');
+}
+function renderTplCustom(){
+  const d = tplDraft(); if (!d) return;
+  const selTypes = Object.keys(TPL_TYPE_NAME).filter(t => t !== 'ro' && t !== 'idno');
+  document.getElementById('tplCustom').innerHTML = d.card.custom.length ? d.card.custom.map((c, i) => `
+    <div class="qcard">
+      <div class="qhead">
+        <input class="qtitle" value="${esc(c.l)}" placeholder="問題名稱" onchange="tplCustomSet(${i},'l',this.value)">
+        <select class="qsel" onchange="tplCustomSet(${i},'t',this.value)">${selTypes.map(t => `<option value="${t}" ${t === c.t ? 'selected' : ''}>${TPL_TYPE_NAME[t]}</option>`).join('')}</select>
+      </div>
+      ${c.t === 'select' ? `<div class="optlist">${(c.opts || []).map((v, j) => `
+        <div class="optrow"><span class="radio"></span><input value="${esc(v)}" onchange="tplListEdit('c',${i},${j},'set',this.value)">
+        <button class="x" title="刪除選項" onclick="tplListEdit('c',${i},${j},'del')">×</button></div>`).join('')}
+        <button class="linkbtn" onclick="tplListEdit('c',${i},0,'add')">＋ 新增選項</button></div>` : ''}
+      <div class="qmeta">
+        <div class="qtog">
+          <select onchange="tplCustomSet(${i},'sec',Number(this.value))">${TPL_SEC_NAMES.map((n, j) => `<option value="${j}" ${j == c.sec ? 'selected' : ''}>${n}</option>`).join('')}</select>
+          ${swt('必填', c.req, false, `tplCustomSet(${i},'req',this.checked)`)}
+          ${swt('管制', c.s, false, `tplCustomSet(${i},'s',this.checked)`)}
+        </div>
+        <button class="linkbtn danger" onclick="tplDelCustom(${i})">刪除此欄位</button>
+      </div></div>`).join('') : '<div class="emptyBox">尚無自訂欄位。按下方「新增自訂欄位」加入。</div>';
+}
+function tplAddCustom(){
+  tplDraft().card.custom.push({ k: 'x' + Math.random().toString(36).slice(2, 10), sec: 0, l: '新欄位', t: 'text', opts: null, req: false, s: false });
+  renderTplCustom();
+}
+function tplDelCustom(i){
+  if (!confirm('刪除這個自訂欄位？已填寫的內容仍保留在資料中，只是不再顯示。')) return;
+  tplDraft().card.custom.splice(i, 1);
+  renderTplCustom();
+}
+function tplSuggest(){
+  const d = tplDraft();
+  let n = 0;
+  TPL_SUGGEST.forEach(s => {
+    if (d.card.custom.some(c => c.l === s.l)) return;
+    d.card.custom.push(Object.assign({ k: 'x' + Math.random().toString(36).slice(2, 10), req: false, opts: s.opts || null, s: !!s.s }, s));
+    n++;
+  });
+  renderTplCustom();
+  toast(n ? `已加入 ${n} 個建議欄位，確認後請儲存` : '建議欄位都已經在清單中');
+}
+function renderTplOpts(){
+  const d = tplDraft(); if (!d) return;
+  document.getElementById('tplOpts').innerHTML = D.tplEdit.editable.map(k => {
+    const L = listRef('o', k);
+    return `<div class="formSec" style="margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
+        <strong style="color:var(--navBg)">${esc(TPL_OPT_LABEL[k] || k)}</strong><span class="chip">${L.length} 個選項</span></div>
+      <div class="optlist">${L.map((v, j) => `
+        <div class="optrow"><span class="radio"></span><input value="${esc(v)}" onchange="tplListEdit('o','${k}',${j},'set',this.value)">
+        <button class="x" title="刪除選項" onclick="tplListEdit('o','${k}',${j},'del')">×</button></div>`).join('')}</div>
+      <button class="linkbtn" onclick="tplListEdit('o','${k}',0,'add')">＋ 新增選項</button></div>`;
+  }).join('');
+}
+function renderTplPoints(){
+  if (!D.tplEdit) return;
+  const pts = D.tplEdit.points || {};
+  document.getElementById('tplPoints').innerHTML = '<table><thead><tr><th>事件類別</th><th style="width:120px">點數</th><th style="width:120px">系統預設</th></tr></thead><tbody>' +
+    Object.keys(D.tplEdit.pointsDef).map(k => `<tr><td>${esc(k)}</td><td><input type="number" step="1" min="-20" max="20" value="${esc(pts[k])}" data-pt="${esc(k)}" style="width:100px"></td><td class="sub" style="margin:0">${esc(D.tplEdit.pointsDef[k])}</td></tr>`).join('') + '</tbody></table>';
+}
+function saveTplPoints(){
+  const all = {};
+  document.querySelectorAll('#tplPoints input[data-pt]').forEach(el => { all[el.dataset.pt] = Number(el.value); });
+  act('tplSave', { module: 'points', json: JSON.stringify(all) }).then(r => { if (r) { renderTpl(); toast('點數表已套用'); } });
+}
+function resetTplPoints(){
+  if (!confirm('把點數恢復為系統預設？')) return;
+  act('tplSave', { module: 'points', json: JSON.stringify(D.tplEdit.pointsDef) }).then(r => { if (r) { renderTpl(); toast('已恢復預設點數'); } });
+}
+function renderTpl(){
+  if (!D.tplEdit) return;
+  tplDraft();
+  renderTplFields(); renderTplCustom(); renderTplOpts(); renderTplPoints();
+}
+// 儲存後重新讀取伺服器內容，確保畫面與資料一致
+function tplReloadAfter(p, msg){
+  return p.then(r => { if (r) { TPL_DRAFT = null; renderTpl(); toast(msg); } });
+}
+function saveTplCard(){
+  const d = tplDraft();
+  const card = JSON.parse(JSON.stringify(d.card));
+  const bad = card.custom.find(c => !String(c.l || '').trim() || (c.t === 'select' && !(c.opts || []).filter(x => String(x).trim()).length));
+  if (bad) { alert('自訂欄位需要名稱；下拉選單至少要有一個選項'); return; }
+  card.custom.forEach(c => { if (c.opts) c.opts = c.opts.map(x => String(x).trim()).filter(Boolean); });
+  tplReloadAfter(act('tplSave', { module: 'card', json: JSON.stringify(card) }), '欄位設定已套用');
+}
+function saveTplOpts(){
+  const all = {};
+  D.tplEdit.editable.forEach(k => { all[k] = listRef('o', k).map(x => String(x).trim()).filter(Boolean); });
+  tplReloadAfter(act('tplSave', { module: 'opts', json: JSON.stringify(all) }), '選項清單已套用');
+}
+function resetTplCard(){
+  if (!confirm('把員工資料欄位恢復為系統預設？自訂欄位會移除，已填資料不會刪除。')) return;
+  tplReloadAfter(act('tplSave', { module: 'card', json: '{}' }), '已恢復預設欄位');
+}
+function resetTplOpts(){
+  if (!confirm('把選項清單恢復為系統預設？')) return;
+  tplReloadAfter(act('tplSave', { module: 'opts', json: '{}' }), '已恢復預設選項');
+}
+
+// ---------- 物品簽收單（人事、專案經理） ----------
+let SIGN = null;
+function printPrep(cls){ document.body.classList.add(cls); window.print(); }
+window.addEventListener('afterprint', () => document.body.classList.remove('print-card', 'print-sign'));
+function openSign(idE){
+  srv('signGet', { id: dj(idE) }).then(s => { SIGN = s; renderSign(); showOnbPane('pSign'); }).catch(e => alert(e.message));
+}
+function closeSign(){ SIGN = null; renderSign(); showOnbPane(CARD ? 'pCard' : 'pHome'); }
+function signDocChg(i, prop, v){ SIGN.docs[i][prop] = v; }
+function signItemChg(i, prop, v){ SIGN.items[i][prop] = v; }
+function renderSign(){
+  const box = document.getElementById('signArea');
+  if (!SIGN) { box.innerHTML = ''; return; }
+  box.innerHTML = `
+    <div class="epTop"><div class="epTitle">物品簽收單</div>
+      <div class="ecActs"><button class="act ghost" onclick="closeSign()">回到員工資料</button></div></div>
+    <div class="card">
+      <div class="kv" style="grid-template-columns:110px 1fr 110px 1fr;margin-bottom:16px">
+        <div class="k">員工編號</div><div class="v">${esc(SIGN.empNo || '—')}</div><div class="k">員工姓名</div><div class="v">${esc(SIGN.name)}</div>
+        <div class="k">所屬公司</div><div class="v">${esc(SIGN.company || '—')}</div><div class="k">部門</div><div class="v">${esc(SIGN.dept || '—')}</div>
+        <div class="k">入職日期</div><div class="v">${esc(SIGN.hire || '—')}</div><div class="k">最後儲存</div><div class="v">${esc(fmtTime(SIGN.updatedAt))}</div>
+      </div>
+      <div class="ecTitle" style="margin-bottom:6px">員工需繳交文件（員工提供）</div>
+      <table><thead><tr><th style="width:56px">編碼</th><th>文件名稱</th><th style="width:90px">已繳交</th><th style="width:100px">人資確認</th></tr></thead><tbody>
+        ${SIGN.docs.map((d, i) => `<tr><td>${i + 1}</td><td>${esc(d.n)}</td>
+          <td><input type="checkbox" ${d.got ? 'checked' : ''} onchange="signDocChg(${i},'got',this.checked)"></td>
+          <td><input type="checkbox" ${d.ok ? 'checked' : ''} onchange="signDocChg(${i},'ok',this.checked)"></td></tr>`).join('')}
+      </tbody></table>
+      <div class="ecTitle" style="margin:18px 0 6px">公司發放物品（公司提供）</div>
+      <table><thead><tr><th style="width:56px">編碼</th><th>物品名稱</th><th style="width:110px">數量</th><th style="width:110px">型號／門號／編號</th><th style="width:90px">員工簽收</th><th style="width:100px">人資確認</th></tr></thead><tbody>
+        ${SIGN.items.map((it, i) => `<tr><td>${i + 1}</td><td>${esc(it.n)}</td>
+          <td><input value="${esc(it.qty)}" style="width:96px" onchange="signItemChg(${i},'qty',this.value)"></td>
+          <td><input value="${esc(it.info)}" style="width:150px" onchange="signItemChg(${i},'info',this.value)"></td>
+          <td><input type="checkbox" ${it.emp ? 'checked' : ''} onchange="signItemChg(${i},'emp',this.checked)"></td>
+          <td><input type="checkbox" ${it.ok ? 'checked' : ''} onchange="signItemChg(${i},'ok',this.checked)"></td></tr>`).join('')}
+      </tbody></table>
+      <div class="note" style="margin-top:16px">簽收後留存紙本；物品或文件有更新，須重新簽名。制服於離職時回收。</div>
+      <div class="ecFoot"><button class="act" onclick="saveSign()">儲存勾選</button><button class="act teal" onclick="printSign()">${ico('printer')}預覽並列印</button></div>
+    </div>`;
+}
+function saveSign(){
+  const docs = {}, items = {};
+  SIGN.docs.forEach(d => { docs[d.n] = { got: d.got, ok: d.ok }; });
+  SIGN.items.forEach(it => { items[it.n] = { emp: it.emp, ok: it.ok, qty: it.qty, info: it.info }; });
+  act('signSave', { id: SIGN.id, json: JSON.stringify({ docs: docs, items: items }) }, true).then(r => {
+    if (r === undefined) return;
+    srv('signGet', { id: SIGN.id }).then(s => { SIGN = s; renderSign(); toast('簽收紀錄已儲存'); });
+  });
+}
+function printSign(){
+  if (!SIGN) return;
+  const s = SIGN;
+  const mark = b => b ? '☑' : '☐';
+  document.getElementById('signPrint').innerHTML = `
+    <div class="sg-head"><div><div class="sg-co">${esc(s.company || '')}</div><div class="sg-title">入職物品簽收單</div></div>
+      <div class="sg-meta">紀錄編號：${esc(s.empNo || '—')}-SIGN<br>列印日期：${new Date().toLocaleDateString('zh-TW')}<br>來源：WORKERSSS.（人事專案管理系統）</div></div>
+    <table class="sg-info"><tr><th>員工編號</th><td>${esc(s.empNo || '')}</td><th>員工姓名</th><td>${esc(s.name)}</td><th>所屬部門</th><td>${esc(s.dept || '')}</td><th>入職日期</th><td>${esc(s.hire || '')}</td></tr></table>
+    <h3>員工需繳交文件（員工提供）</h3>
+    <table><thead><tr><th style="width:44px">編碼</th><th>文件名稱</th><th style="width:70px">數量</th><th style="width:70px">已繳交</th><th style="width:70px">人資確認</th></tr></thead><tbody>
+      ${s.docs.map((d, i) => `<tr><td class="c">${i + 1}</td><td>${esc(d.n)}</td><td></td><td class="c">${mark(d.got)}</td><td class="c">${mark(d.ok)}</td></tr>`).join('')}
+    </tbody></table>
+    <h3>公司發放物品（公司提供）</h3>
+    <table><thead><tr><th style="width:44px">編碼</th><th>物品名稱</th><th style="width:70px">數量</th><th style="width:70px">員工簽收</th><th style="width:70px">人資確認</th></tr></thead><tbody>
+      ${s.items.map((it, i) => `<tr><td class="c">${i + 1}</td><td>${esc(it.n)}${it.info ? `<div class="sg-m">${esc(it.info)}</div>` : ''}</td><td class="c">${esc(it.qty)}</td><td class="c">${mark(it.emp)}</td><td class="c">${mark(it.ok)}</td></tr>`).join('')}
+    </tbody></table>
+    <p class="sg-decl">本人已經收到以上物品，並同意對上述發放物品妥善保管，並於離職當天交還所有物品；如有損壞或遺失，將依公司規定辦理賠償。（未滿試用期的員工離職，將依公司規定支付相關物品之成本費用。）制服於離職時回收。</p>
+    <p class="sg-note">簽收後留存紙本；物品或文件有更新，須重新簽名。</p>
+    <table class="sg-sign"><tr><td>員工簽名／日期</td><td>人資課承辦簽名／日期</td></tr><tr class="sg-line"><td></td><td></td></tr></table>`;
+  srv('cardLog', { id: s.id, type: '簽收單' }).catch(() => {});
+  printPrep('print-sign');
+}
+
+// ---------- 薪資規則（人事、發起人可調整） ----------
+let RULE_CO = 'TC';
+let RULE_DRAFT = null;
+function renderRules(){
+  if (!D.tplEdit || !D.tplEdit.salary) return;
+  if (!RULE_DRAFT) RULE_DRAFT = JSON.parse(JSON.stringify(D.tplEdit.salary));
+  document.getElementById('ruleCo').innerHTML = ['TC'].map(c => `<button class="${c === RULE_CO ? 'on' : ''}" onclick="RULE_CO='${c}';renderRules()">${esc(RULE_DRAFT[c].name)}</button>`).join('');
+  const co = RULE_DRAFT[RULE_CO];
+  const lv = ['一級', '二級', '三級', '四級'];
+  const num = (i, p) => `<input type="number" value="${co.grades[i][p]}" style="width:96px" onchange="ruleSet(${i},'${p}',Number(this.value))">`;
+  const rng = (i, kind, j) => {
+    const r = co.grades[i][kind];
+    if (!r) return '<td class="sub" style="margin:0">—</td>';
+    const p = r[j];
+    const txt = p[0] === p[1] ? String(p[0]) : p[0] + '~' + p[1];
+    return `<td><input value="${txt}" style="width:110px" onchange="ruleRng(${i},'${kind}',${j},this.value)"></td>`;
+  };
+  document.getElementById('ruleBody').innerHTML = (co.note ? `<div class="note">${esc(co.note)}</div>` : '') +
+    `<div style="overflow:auto"><table><thead><tr><th>職等</th><th>職稱</th><th>起薪</th><th>年增幅上限</th><th>天花板</th><th>管理津貼</th>${lv.map(l => `<th>外勤 ${l}</th>`).join('')}${lv.map(l => `<th>內勤 ${l}</th>`).join('')}</tr></thead><tbody>` +
+    co.grades.map((g, i) => `<tr><td><b>${esc(g.g)}</b></td><td>${esc(g.title)}</td><td>${num(i, 'start')}</td><td>${num(i, 'step')}</td><td>${num(i, 'cap')}</td><td>${num(i, 'mgmt')}</td>${[0, 1, 2, 3].map(j => rng(i, 'field', j)).join('')}${[0, 1, 2, 3].map(j => rng(i, 'office', j)).join('')}</tr>`).join('') +
+    `</tbody></table></div><div class="sub" style="margin-top:8px">津貼區間以「下限~上限」填寫，例如 1000~4000；只有一個數字代表固定金額。「—」表示該職等沒有此津貼表。</div>`;
+}
+function ruleSet(i, p, v){ RULE_DRAFT[RULE_CO].grades[i][p] = v; }
+function ruleRng(i, kind, j, t){
+  const m = String(t).replace(/,/g, '').match(/\d+/g) || ['0'];
+  const a = +m[0], b = m.length > 1 ? +m[1] : a;
+  RULE_DRAFT[RULE_CO].grades[i][kind][j] = [Math.min(a, b), Math.max(a, b)];
+}
+function saveRules(){
+  act('tplSave', { module: 'salary', json: JSON.stringify(RULE_DRAFT) }).then(r => { if (r) { RULE_DRAFT = null; renderRules(); toast('薪資參數已套用'); } });
+}
+function resetRules(){
+  if (!confirm('把薪資參數恢復為系統預設（太綺水電參數表 v3.0）？')) return;
+  act('tplSave', { module: 'salary', json: '{}' }).then(r => { if (r) { RULE_DRAFT = null; renderRules(); toast('已恢復預設薪資參數'); } });
+}
+
+// ---------- 啟動 ----------
+decorateNav();
+initLogin();
+
+</script>
+</body>
+</html>
