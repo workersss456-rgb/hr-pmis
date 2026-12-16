@@ -1226,6 +1226,7 @@ function copyRegLink(){
 }
 
 // ---------- A｜批量匯入（Excel） ----------
+let XLSX_PROMISE = null;
 function loadXLSX(){
   if (window.XLSX) return Promise.resolve(window.XLSX);
   if (!XLSX_PROMISE) XLSX_PROMISE = new Promise((res, rej) => {
