@@ -1250,26 +1250,18 @@ let IMP_FIELDS = [];
 function flatCard(def){ const out = []; (def || []).forEach(s => s.rows.forEach(r => r.forEach(x => out.push(x)))); return out; }
 function importable(){ return flatCard(D.cardDef).filter(x => x.t !== 'ro' && !x.s && !x.custom); }
 function optsReady(){ return !!(D.cardDef && D.cardDef.length); }
-async function downloadOnbTemplate(){
-  if (!optsReady()){ alert('系統資料尚未更新：請確認 GAS 已部署新版本，然後重新整理頁面'); return; }
-  try {
-    const X = await loadXLSX();
-    const wb = X.utils.book_new();
-    const ws = X.utils.aoa_to_sheet([IMP_FIELDS.map(f => f.l)]);
-    ws['!cols'] = IMP_FIELDS.map(f => ({ wch: Math.max(12, f.l.length * 2) }));
-    X.utils.book_append_sheet(wb, ws, '入職資料');
-    const hintOf = f => f.opts ? f.opts.join('、')
-      : f.t === 'date' ? 'YYYY-MM-DD，例：2027-01-04'
-      : f.t === 'num' ? '數字'
-      : f.t === 'email' ? '例：name@example.com'
-      : f.t === 'area' ? '每筆一行；無則填「無」'
-      : '自由文字';
-    const reqOf = f => f.c ? '條件必填：「' + f.c.v + '」時' : (f.req ? '是' : '否');
-    const ws2 = X.utils.aoa_to_sheet([['欄位', '填寫說明', '必填']].concat(IMP_FIELDS.map(f => [f.l, hintOf(f), reqOf(f)])));
-    ws2['!cols'] = [{wch:28}, {wch:70}, {wch:22}];
-    X.utils.book_append_sheet(wb, ws2, '填寫說明');
-    X.writeFile(wb, '入職匯入範本.xlsx');
-  } catch(e){ alert(e.message); }
+// 範本由後端即時產生（欄位與選項與後台一致），含資料驗證與下拉選單
+function downloadOnbTemplate(){
+  srv('onboardTemplate', {}).then(r => {
+    const bin = atob(r.b64);
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    const blob = new Blob([arr], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = r.name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }).catch(e => alert(e.message));
 }
 function cellText(v){
   if (v instanceof Date) return `${v.getFullYear()}-${String(v.getMonth()+1).padStart(2,'0')}-${String(v.getDate()).padStart(2,'0')}`;
