@@ -1268,12 +1268,18 @@ function cellText(v){
   return String(v == null ? '' : v).trim();
 }
 // 前端只做快速提示（必填、選項、格式）；最終檢查以後端為準
+// 必填未填不算錯誤：匯入後標示待補；格式錯誤仍須修正
+function missingOf(d){
+  return IMP_FIELDS.filter(f => {
+    const need = f.req && (!f.c || d[f.c.k] === f.c.v);
+    return need && !(d[f.k] || '');
+  }).map(f => f.l);
+}
 function validateRow(d){
   const e = [];
   IMP_FIELDS.forEach(f => {
     const v = d[f.k] || '';
-    const need = f.req && (!f.c || d[f.c.k] === f.c.v);
-    if (!v){ if (need) e.push(f.l + '必填'); return; }
+    if (!v) return;
     if (v.length > 200) e.push(f.l + '太長');
     if (f.opts && !f.opts.includes(v)) e.push(f.l + '選項不正確');
     if (f.t === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(v)) e.push(f.l + '須為 YYYY-MM-DD');
@@ -1299,16 +1305,16 @@ function parseImport(aoa){
   const out = rows.map(x => {
     const d = {};
     IMP_FIELDS.forEach(f => { d[f.k] = cellText(x.raw[col[f.k]]); });
-    return { line: x.line, data: d, errs: validateRow(d) };
+    return { line: x.line, data: d, errs: validateRow(d), miss: missingOf(d) };
   });
   // 本檔內重複（Email、姓名加到職日）
   const seenE = new Map(), seenK = new Map();
   out.forEach(r => {
     const e = r.data.email.toLowerCase(), k = r.data.name + '|' + r.data.hire;
     if (e && seenE.has(e)) { r.errs.push('Email 與第 ' + seenE.get(e) + ' 列重複'); }
-    else seenE.set(e, r.line);
-    if (k !== '|' && seenK.has(k)) { r.errs.push('與第 ' + seenK.get(k) + ' 列姓名與到職日相同'); }
-    else seenK.set(k, r.line);
+    else if (e) seenE.set(e, r.line);
+    if (r.data.name && r.data.hire && seenK.has(k)) { r.errs.push('與第 ' + seenK.get(k) + ' 列姓名與到職日相同'); }
+    else if (r.data.name && r.data.hire) seenK.set(k, r.line);
   });
   return out;
 }
@@ -1324,7 +1330,9 @@ async function pickImport(input){
     const aoa = X.utils.sheet_to_json(ws, { header:1, raw:true, defval:'' });
     IMP_ROWS = parseImport(aoa);
     const bad = IMP_ROWS.filter(r => r.errs.length).length;
-    msg.textContent = `讀取 ${IMP_ROWS.length} 筆，其中 ${bad} 筆有錯誤。` + (bad ? '請修正後重新上傳。' : '全部通過，可以按「確認匯入」。');
+    const pend = IMP_ROWS.filter(r => !r.errs.length && r.miss.length).length;
+    msg.textContent = `讀取 ${IMP_ROWS.length} 筆，${bad} 筆有格式錯誤需修正，${pend} 筆待補必填資料（可匯入後再補）。` +
+      (bad ? '請修正格式錯誤後重新上傳。' : '可以按「確認匯入」。');
   } catch(e){ msg.textContent = e.message; }
   renderImport();
 }
@@ -1336,7 +1344,7 @@ function renderImport(){
   go.disabled = IMP_ROWS.some(r => r.errs.length);
   box.innerHTML = '<table><thead><tr><th>列</th><th>姓名</th><th>所屬公司</th><th>Email</th><th>結果</th></tr></thead><tbody>' +
     IMP_ROWS.map(r => `<tr><td>${r.line}</td><td>${esc(r.data.name)}</td><td>${esc(r.data.company)}</td><td>${esc(r.data.email)}</td>
-      <td>${r.errs.length ? `<span class="pill bad">${esc(r.errs.join('；'))}</span>` : '<span class="pill ok">可匯入</span>'}</td></tr>`).join('') +
+      <td>${r.errs.length ? `<span class="pill bad">${esc(r.errs.join('；'))}</span>` : (r.miss.length ? `<span class="pill warn">待補：${esc(r.miss.join('、'))}</span>` : '<span class="pill ok">可匯入</span>')}</td></tr>`).join('') +
     '</tbody></table>';
 }
 function runImport(){
