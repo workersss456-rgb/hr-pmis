@@ -171,6 +171,8 @@
     #signPrint .sg-note { color:var(--mute); font-size:10px; }
     #signPrint .sg-sign td { width:50%; height:44px; vertical-align:bottom; }
     #signPrint .sg-sign tr:first-child td { height:auto; background:var(--soft); color:var(--mute); font-size:10px; }
+    #signPrint table.sg-sign { margin-top:38px; }
+    #signPrint .sg-sign tr.sg-line td { height:120px; padding-bottom:38px; }
     #cardPrint .pr-band { background:var(--navBg); color:#fff; border-radius:8px; padding:10px 14px; display:flex; justify-content:space-between; align-items:center; }
     #cardPrint .pr-band .t { font-size:16px; font-weight:700; }
     #cardPrint .pr-band .s { font-size:10px; opacity:.85; }
@@ -190,10 +192,22 @@
     #cardPrint .sub2 { color:var(--mute); margin:6px 0 3px; font-size:10px; }
     #cardPrint .item { border:1px solid var(--line); border-radius:6px; padding:3px 6px; margin-bottom:3px; background:var(--soft); }
     #cardPrint .pr-foot { margin-top:12px; border-top:1px solid var(--line); padding-top:8px; color:var(--mute); font-size:10px; }
-    #cardPrint .sig { display:inline-flex; align-items:flex-end; gap:6px; width:45%; margin-top:14px; }
+    #cardPrint .sig { display:inline-flex; align-items:flex-end; gap:6px; width:45%; margin:38px 0; }
     #cardPrint .sig span { white-space:nowrap; }
     #cardPrint .sig i { flex:1; border-bottom:1px solid #444; height:18px; }
     #cardPrint .src { margin-top:6px; }
+    #cardPrint .prpage { min-height:265mm; display:flex; flex-direction:column; break-after:page; }
+    #cardPrint .prpage:last-child { break-after:auto; }
+    #cardPrint .pr-top { font-size:10px; color:var(--mute); border-bottom:1px solid var(--line); padding-bottom:4px; margin-bottom:8px; text-align:left; }
+    #cardPrint .pr-top b { color:var(--navBg); font-weight:700; font-size:11px; }
+    #cardPrint .pr-body { flex:1 1 auto; }
+    #cardPrint .pr-bottom { margin-top:10px; display:flex; justify-content:space-between; border-top:1px solid var(--line); padding-top:4px; font-size:10px; color:var(--mute); }
+    #cardPrint .sig-row { display:flex; gap:12px; }
+    #cardPrint .pr-sec-t { font-size:14px; font-weight:700; color:var(--navBg); border-left:4px solid var(--accent); padding-left:8px; margin-bottom:10px; }
+    #cardPrint .pr-tb { width:100%; border-collapse:collapse; }
+    #cardPrint .pr-tb th, #cardPrint .pr-tb td { border:1px solid var(--line); padding:5px 6px; text-align:left; vertical-align:top; font-size:10.5px; }
+    #cardPrint .pr-tb th { background:var(--soft); color:var(--mute); font-weight:500; }
+    #cardPrint .pr-empty { color:var(--mute); border:1px dashed var(--line); border-radius:8px; padding:18px; text-align:center; }
   }
   /* 平板與手機：導覽改為上方橫向捲動，內容單欄 */
   @media (max-width:900px) {
@@ -1570,7 +1584,7 @@ function extraHtml(){
   else offBody = h.offs.length ? `<table><thead><tr><th>離職類型</th><th>生效日</th><th>狀態</th></tr></thead><tbody>` +
     h.offs.map(f => `<tr><td>${esc(f.type)}</td><td>${esc(f.date)}</td><td>${esc(f.status)}</td></tr>`).join('') + '</tbody></table>'
     : '<div class="sub">尚無離職紀錄</div>';
-  return extraCard('入職文件（上傳）', `<div class="sub" style="margin-bottom:6px">依物品簽收單的文件清單上傳；上傳後簽收單的「已繳交」自動勾選。</div>${docBody}`)
+  return invitePanel() + extraCard('入職文件（上傳）', `<div class="sub" style="margin-bottom:6px">依物品簽收單的文件清單上傳；上傳後簽收單的「已繳交」自動勾選。</div>${docBody}`)
     + extraCard('薪資與異動歷程', compBody + salaryBtn)
     + extraCard('獎懲與在職事件歷程', evBody)
     + extraCard('離職紀錄', offBody);
@@ -1583,9 +1597,65 @@ function loadCardExtra(){
     CARD.docs = d;
     return srv('cardHistory', { id }).catch(() => ({ compAllowed: false, events: [], offs: [] })).then(h => {
       if (!CARD || CARD.id !== id) return;
-      CARD.hist = h; renderCard();
+      CARD.hist = h;
+      return srv('empLinkStatus', { id }).catch(() => null).then(iv => {
+        if (!CARD || CARD.id !== id) return;
+        CARD.invite = iv; renderCard();
+      });
     });
   });
+}
+// 員工填寫連結：HR 面板（連結只在產生時顯示一次）
+function invitePanel(){
+  const iv = CARD.invite;
+  if (!iv) return '';
+  let body;
+  if (!iv.active) body = `<div class="sub" style="margin-bottom:8px">員工可用手機免登入填寫基本資料（含身分證號、銀行帳號等）並拍照上傳入職文件；連結 14 天有效。送出後人事核對套用，暫存內容套用後即清除。</div>
+    <button class="act" onclick="inviteGen()">產生填寫連結</button>`;
+  else if (iv.status === '待審核') body = `<div class="sub" style="margin-bottom:8px">員工已於 ${esc(fmtTime(iv.submittedAt))} 送出，待人事審核。</div>
+    <button class="act" onclick="inviteReviewShow()">檢視送出內容</button> <button class="act ghost" onclick="inviteRevokeNow()">撤銷連結</button>`;
+  else body = `<div class="sub" style="margin-bottom:8px">連結有效至 ${esc(iv.expires)}，員工尚未送出。</div>
+    <button class="act ghost" onclick="inviteGen()">重新產生（舊連結失效）</button> <button class="act ghost" onclick="inviteRevokeNow()">撤銷連結</button>`;
+  return extraCard('員工填寫連結', body);
+}
+async function inviteGen(){
+  try {
+    const r = await srv('empLinkCreate', { id: CARD.id });
+    const base = location.href.split('?')[0].replace(/[^/]*$/, '');
+    const url = base + 'self.html?t=' + r.token;
+    openModal(`<h3>員工填寫連結</h3>
+      <p class="sub">連結 ${esc(r.expires)} 前有效。完整網址只顯示這一次，關閉後若要再送，請重新產生（舊連結會失效）。</p>
+      <input id="selfUrl" value="${esc(url)}" readonly style="width:100%">
+      <div style="margin-top:12px"><button class="act" onclick="copySelfUrl()">複製連結</button> <button class="act ghost" onclick="closeModal()">關閉</button></div>`);
+    loadCardExtra();
+  } catch (e) { alert(e.message); }
+}
+function copySelfUrl(){
+  const el = document.getElementById('selfUrl'); el.select();
+  if (navigator.clipboard) navigator.clipboard.writeText(el.value).then(() => toast('已複製'), () => { document.execCommand('copy'); toast('已複製'); });
+  else { document.execCommand('copy'); toast('已複製'); }
+}
+async function inviteReviewShow(){
+  try {
+    const r = await srv('empLinkReview', { id: CARD.id });
+    if (!r) { toast('目前沒有待審核的送出內容'); return; }
+    const labels = {};
+    flatCard(CARD.sections).forEach(x => { labels[x.k] = x.l; });
+    const rows = Object.keys(r.values || {}).filter(k => r.values[k] !== '').map(k => `<tr><td>${esc(labels[k] || k)}</td><td>${esc(r.values[k])}</td></tr>`).join('');
+    openModal(`<h3>員工送出內容</h3>
+      <p class="sub">送出時間 ${esc(fmtTime(r.submittedAt))}。請核對；套用時會再做格式檢查，並寫入稽核紀錄。</p>
+      <table>${rows || '<tr><td>（沒有填寫內容）</td></tr>'}</table>
+      <div style="margin-top:12px"><button class="act" onclick="closeModal();inviteApplyNow()">套用到資料卡</button> <button class="act ghost" onclick="closeModal()">關閉</button></div>`);
+  } catch (e) { alert(e.message); }
+}
+async function inviteApplyNow(){
+  try { await srv('empLinkApply', { id: CARD.id }); toast('已套用到資料卡'); loadCard(ja(CARD.id)); }
+  catch (e) { alert(e.message); }
+}
+async function inviteRevokeNow(){
+  if (!confirm('撤銷後員工原本的連結會失效，確定撤銷？')) return;
+  try { await srv('empLinkRevoke', { id: CARD.id }); toast('已撤銷'); loadCardExtra(); }
+  catch (e) { alert(e.message); }
 }
 function uploadDoc(idE, nameE, input){
   const file = input.files && input.files[0];
@@ -1694,10 +1764,19 @@ function openLogs(){
   }).catch(e => alert(e.message));
 }
 // 列印：沿用系統配色與版面（深藍標題列、照片與人員摘要、雙欄卡片），A4 單頁優先
-function printCard(){
+// 列印：第 1 頁為基本資料；入職文件、薪資與異動、獎懲與在職事件、離職紀錄各自一頁（無資料也列印）
+async function printCard(){
   if (!CARD || CARD.missing.length) return;
   collectDom();
-  const f = CARD.fields;
+  const id = CARD.id;
+  const [docs, hist] = await Promise.all([
+    srv('docList', { id }).catch(() => null),
+    srv('cardHistory', { id }).catch(() => null)
+  ]);
+  if (!CARD || CARD.id !== id) return;
+  CARD.docs = docs;
+  CARD.hist = hist || { compAllowed: false, events: [], offs: [] };
+  const f = CARD.fields, h = CARD.hist;
   const photo = CARD.photo ? `<img src="${CARD.photo}" alt="">` : DEFAULT_AVATAR;
   const kvRows = sec => flatCard([sec]).filter(applies).filter(x => x.t !== 'area').map(x => {
     let v = CARD.fields[x.k] || '—';
@@ -1713,25 +1792,64 @@ function printCard(){
   const cards = CARD.sections.map((sec, i) =>
     `<div class="pr-card"><div class="ct">${esc(SEC_NAMES[i])}</div><div class="kv">${kvRows(sec)}</div>${areaRows(sec)}</div>`
   ).join('');
-  document.getElementById('cardPrint').innerHTML = `
-    <div class="pr-band"><div><div class="t">員工資料</div><div class="s">${esc(f.company || '')}</div></div>
-      <div class="s">列印日期 ${new Date().toLocaleDateString('zh-TW')}</div></div>
-    <div class="pr-hero">
-      <div class="pr-photo">${photo}</div>
-      <div class="pr-info">
-        <div class="nm">${esc(f.name || '')} <span class="st">${esc(CARD.status === '已結案' ? '在職' : CARD.status)}</span></div>
-        <div class="ln"><span>員工編號</span> <b>${esc(f.empNo || '')}</b>　<span>職稱</span> ${esc(f.title || '—')}　<span>職等</span> ${esc(f.grade || '—')}</div>
-        <div class="ln"><span>部門</span> ${esc(f.dept || '—')}　<span>工作類別</span> ${esc(f.workType || '—')}</div>
-        <div class="ln"><span>到職日期</span> ${esc(f.hire || '—')}　<span>計薪方式</span> ${esc(f.pay || '—')}</div>
+  const head = [f.empNo, f.name, f.dept, f.title, f.hire].map(v => v || '—').join('_');
+  const upd = '資料更新日期：' + (CARD.updatedAt ? fmtTime(CARD.updatedAt) : '—');
+  const none = msg => `<div class="pr-empty">${msg}</div>`;
+  const table = (heads, rowsHtml) => `<table class="pr-tb"><thead><tr>${heads.map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>${rowsHtml}</tbody></table>`;
+
+  // 入職文件
+  const dl = CARD.docs;
+  const docPart = !dl ? none('此角色無入職文件檢視權限，未列印')
+    : !dl.length ? none('此公司尚未設定入職文件')
+    : table(['文件項目', '狀態', '檔名', '上傳時間', '上傳人'], dl.map(d => `<tr><td>${esc(d.name)}</td><td>${d.uploaded ? '已上傳' : '未上傳'}</td><td>${d.uploaded ? esc(d.fileName || '—') : '—'}</td><td>${d.uploaded ? esc(fmtTime(d.at)) : '—'}</td><td>${d.uploaded ? esc(d.by || '—') : '—'}</td></tr>`).join(''));
+
+  // 薪資與異動
+  let compPart;
+  if (!h.compAllowed) compPart = none('此角色無薪資檢視權限，未列印薪資紀錄');
+  else if (h.compLocked) compPart = none('薪資歷程需先通過二次密碼，未列印薪資紀錄');
+  else compPart = h.comp && h.comp.length
+    ? table(['職等', '年資本俸', '工資小計', '合計', '狀態', '簽回時間'], h.comp.slice().reverse().map(c => `<tr><td>${esc(c.grade)}</td><td>${Number(c.base || 0).toLocaleString()}</td><td>${Number(c.fixed).toLocaleString()}</td><td>${Number(c.total || 0).toLocaleString()}</td><td>${esc(c.status)}</td><td>${esc(c.signedAt ? fmtTime(c.signedAt) : '—')}</td></tr>`).join(''))
+    : none('尚無薪資紀錄');
+
+  // 獎懲與在職事件
+  const evPart = h.events && h.events.length
+    ? table(['事件日期', '類型', '事實', '狀態', '點數'], h.events.slice().reverse().map(e => `<tr><td>${esc(e.date || '—')}</td><td>${esc(e.type)}</td><td>${esc(e.facts)}</td><td>${esc(e.status)}</td><td>${e.points === null ? '（隱藏）' : (e.points > 0 ? '+' : '') + e.points}</td></tr>`).join(''))
+    : none('尚無獎懲或在職事件');
+
+  // 離職紀錄
+  const offPart = h.offs && h.offs.length
+    ? table(['離職類型', '生效日', '狀態'], h.offs.map(x => `<tr><td>${esc(x.type)}</td><td>${esc(x.date)}</td><td>${esc(x.status)}</td></tr>`).join(''))
+    : none('尚無離職紀錄');
+
+  const sheets = [
+    { t: '員工基本資料', body: `
+      <div class="pr-band"><div><div class="t">員工資料</div><div class="s">${esc(f.company || '')}</div></div>
+        <div class="s">列印日期 ${new Date().toLocaleDateString('zh-TW')}</div></div>
+      <div class="pr-hero">
+        <div class="pr-photo">${photo}</div>
+        <div class="pr-info">
+          <div class="nm">${esc(f.name || '')} <span class="st">${esc(CARD.status === '已結案' ? '在職' : CARD.status)}</span></div>
+          <div class="ln"><span>員工編號</span> <b>${esc(f.empNo || '')}</b>　<span>職稱</span> ${esc(f.title || '—')}　<span>職等</span> ${esc(f.grade || '—')}</div>
+          <div class="ln"><span>部門</span> ${esc(f.dept || '—')}　<span>工作類別</span> ${esc(f.workType || '—')}</div>
+          <div class="ln"><span>到職日期</span> ${esc(f.hire || '—')}　<span>計薪方式</span> ${esc(f.pay || '—')}</div>
+        </div>
       </div>
-    </div>
-    <div class="pr-grid">${cards}</div>
-    <div class="pr-foot">
-      <div>資料最後更新：${esc(fmtTime(CARD.updatedAt))}　最後更新人員：${esc(CARD.updatedBy || '—')}</div>
-      <div class="sig"><span>員工簽名</span><i></i></div><div class="sig"><span>人事確認</span><i></i></div>
-      <div class="src">來源：WORKERSSS.（人事專案管理系統）</div>
-    </div>`;
-  srv('cardLog', { id: CARD.id, type: '列印' }).catch(() => {});
+      <div class="pr-grid">${cards}</div>
+      <div class="sig-row"><div class="sig"><span>員工簽名</span><i></i></div><div class="sig"><span>人事確認</span><i></i></div></div>
+      <div class="src">來源：WORKERSSS.（人事專案管理系統）</div>` },
+    { t: '入職文件（上傳）', body: docPart },
+    { t: '薪資與異動歷程', body: compPart },
+    { t: '獎懲與在職事件歷程', body: evPart },
+    { t: '離職紀錄', body: offPart }
+  ];
+  const N = sheets.length;
+  document.getElementById('cardPrint').innerHTML = sheets.map((p, i) => `
+    <section class="prpage">
+      <div class="pr-top"><b>${esc(head)}</b></div>
+      <div class="pr-body">${i ? `<div class="pr-sec-t">${esc(p.t)}</div>` : ''}${p.body}</div>
+      <div class="pr-bottom"><span>${esc(upd)}</span><span>第 ${i + 1} 頁／共 ${N} 頁</span></div>
+    </section>`).join('');
+  srv('cardLog', { id, type: '列印' }).catch(() => {});
   printPrep('print-card');
 }
 // 頂部搜尋：依姓名或員工編號找人，點選即開啟資料頁
