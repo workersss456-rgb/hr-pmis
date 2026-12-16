@@ -31,6 +31,17 @@
   #toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%) translateY(20px); background:#15803d; color:#fff; padding:10px 18px; border-radius:999px; font-size:14px; opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; box-shadow:0 6px 18px rgba(0,0,0,.2); z-index:999; }
   #toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
   #toast.bad { background:#b91c1c; }
+  /* 列印：只印員工資料卡 */
+  #cardPrint { display:none; }
+  @media print {
+    body > *:not(#cardPrint) { display:none !important; }
+    #cardPrint { display:block !important; color:#000; font-size:11px; }
+    #cardPrint h2 { font-size:16px; margin:0 0 4px; }
+    #cardPrint h3 { font-size:12px; margin:10px 0 4px; }
+    #cardPrint table { width:100%; border-collapse:collapse; }
+    #cardPrint th, #cardPrint td { border:1px solid #888; padding:3px 6px; text-align:left; vertical-align:top; }
+    #cardPrint th { width:150px; background:#f2f2f2; font-weight:600; }
+  }
   header .tag { background:#b45309; padding:3px 8px; border-radius:4px; font-size:12px; }
   nav { display:flex; gap:4px; background:#fff; border-bottom:1px solid var(--line); padding:0 12px; overflow-x:auto; }
   nav button { border:0; background:none; padding:12px 14px; cursor:pointer; color:var(--mute); white-space:nowrap; border-bottom:2px solid transparent; font-size:14px; }
@@ -131,6 +142,7 @@
 
 <!-- ============ A 入職 ============ -->
 <section id="onb">
+  <div class="card" id="cardArea" style="display:none"></div>
   <div class="card" id="impCard" style="display:none">
     <h2>批量匯入（Excel）</h2>
     <div class="sub">先下載範本、填好後上傳。每一列都會檢查，只要有任何錯誤，整份都不會匯入。<br>管制資料（身分證、出生年月日、地址、電話、銀行帳號、血型、緊急聯絡人）不在範本內，須由員工自助填寫。</div>
@@ -261,6 +273,7 @@
 
 </main>
 <div id="toast"></div>
+<div id="cardPrint"></div>
 
 <script>
 // 部署前必填：Google 用戶端 ID（公開值，可放前端）與 GAS 網頁應用程式的 /exec 網址
@@ -478,7 +491,7 @@ function renderOnb(){
       <input type="date" id="hd-${esc(o.id)}">
       <button class="act" onclick="confirmOnb('${ja(o.id)}')">人事確認</button>` : '';
     return `<tr><td>${esc(o['姓名'])}</td><td>${co?esc((D.ceilings[co]||{}).name||co):'—'}</td><td>${esc(o['到職日']||'—')}</td>
-      <td><span class="pill ${pill}">${esc(st)}</span></td><td>${esc(o['員工編號']||'—')}</td><td>${form}</td></tr>`;
+      <td><span class="pill ${pill}">${esc(st)}</span></td><td>${esc(o['員工編號']||'—')}</td><td>${form} ${D.role === '人事' ? `<button class="act ghost" onclick="loadCard('${ja(o.id)}')">資料卡</button>` : ''}</td></tr>`;
   }).join('');
   document.getElementById('onbSign').innerHTML = list.filter(o=>o['狀態']==='已配號').map(o=>
     `<div class="card"><strong>${esc(o['姓名'])}（${esc(o['員工編號'])}）</strong>　勾選物品：${String(o['物品']||'').split('、').map(a=>`<label><input type="checkbox"> ${esc(a)}</label>`).join(' ')}
@@ -777,32 +790,35 @@ function copyRegLink(){
 
 // ---------- A｜批量匯入（Excel） ----------
 // 欄位與後端 ONB_IMPORT_MAP_ 一致；選項一律取自後端 D.opts，不在前端另外寫死
+// 與後端 importRow_ 的 spec 一致；資料卡非管制欄位全部必填
 const IMP_FIELDS = [
   {k:'applyFor', l:'應徵事業體單位', req:true, opt:'company'},
   {k:'name', l:'姓名', req:true},
-  {k:'gender', l:'性別', opt:'gender'},
-  {k:'birthplace', l:'出生地'},
-  {k:'nationality', l:'國籍', opt:'nationality'},
-  {k:'marital', l:'婚姻狀況', opt:'marital'},
-  {k:'children', l:'子女數', num:true},
+  {k:'gender', l:'性別', req:true, opt:'gender'},
+  {k:'birthplace', l:'出生地', req:true},
+  {k:'nationality', l:'國籍', req:true, opt:'nationality'},
+  {k:'marital', l:'婚姻狀況', req:true, opt:'marital'},
+  {k:'children', l:'子女數', req:true, num:true},
   {k:'email', l:'Email', req:true, email:true},
-  {k:'edu', l:'學歷', opt:'edu'},
-  {k:'school', l:'學校名稱'},
-  {k:'major', l:'科系組別'},
-  {k:'grad', l:'畢肄', opt:'grad'},
-  {k:'shift', l:'日夜間部', opt:'shift'},
-  {k:'period', l:'就學起迄'},
-  {k:'history', l:'經歷', hint:'每筆一行：服務機關｜職位｜起迄年月｜薪資'},
-  {k:'skills', l:'專長'},
-  {k:'mil', l:'兵役狀況', opt:'mil'},
-  {k:'service', l:'服役期間'},
+  {k:'edu', l:'學歷', req:true, opt:'edu'},
+  {k:'school', l:'學校名稱', req:true},
+  {k:'major', l:'科系組別', req:true},
+  {k:'grad', l:'畢肄', req:true, opt:'grad'},
+  {k:'shift', l:'日夜間部', req:true, opt:'shift'},
+  {k:'period', l:'就學起迄', req:true},
+  {k:'history', l:'經歷', req:true, hint:'每筆一行：服務機關｜職位｜起迄年月｜薪資'},
+  {k:'skills', l:'專長', req:true},
+  {k:'certs', l:'證照（無則填無）', req:true, hint:'無證照填「無」；多筆每行一筆：名稱｜等級｜證號'},
+  {k:'mil', l:'兵役狀況', req:true, opt:'mil'},
+  {k:'service', l:'服役期間', req:true, hint:'未役、免役或不適用者填「不適用」'},
   {k:'company', l:'所屬公司（人事）', req:true, opt:'company'},
-  {k:'dept', l:'部門（人事）', opt:'dept'},
-  {k:'workType', l:'工作類別（人事）', opt:'workType'},
-  {k:'grade', l:'職等（人事）', opt:'grade'},
+  {k:'dept', l:'部門（人事）', req:true, opt:'dept'},
+  {k:'workType', l:'工作類別（人事）', req:true, opt:'workType'},
+  {k:'title', l:'職稱（人事）', req:true},
+  {k:'grade', l:'職等（人事）', req:true, opt:'grade'},
   {k:'level', l:'等級（人事）', opt:'level'},
   {k:'mgmt', l:'是否管理職（人事）', opt:'yn'},
-  {k:'pay', l:'計薪方式（人事）', opt:'pay'},
+  {k:'pay', l:'計薪方式（人事）', req:true, opt:'pay'},
   {k:'hire', l:'到職日期（人事）', req:true, date:true},
   {k:'labor', l:'勞保加保日期（人事）', date:true}
 ];
@@ -924,6 +940,84 @@ function runImport(){
     document.getElementById('impMsg').textContent = '';
     toast('已匯入 ' + n + ' 筆，狀態為待確認');
   });
+}
+
+// ---------- A｜員工資料卡（人事檢視、補填管制欄位、列印、匯出） ----------
+let CARD = null;
+function loadCard(idE){
+  const id = dj(idE);
+  srv('cardData', { id: id }).then(c => { CARD = c; renderCard(); })
+    .catch(e => alert(e.message));
+}
+function closeCard(){ CARD = null; renderCard(); }
+function renderCard(){
+  const box = document.getElementById('cardArea');
+  if (!CARD){ box.style.display = 'none'; box.innerHTML = ''; return; }
+  const ok = !CARD.missing.length;
+  const lab = k => { for (const sec of CARD.sections) for (const x of sec.f) if (x.k === k) return x.l; return k; };
+  const isHR = D.role === '人事';
+  let html = `<h2>員工資料卡　<span class="sub">${esc(CARD.fields.name || '')}｜${esc(CARD.empNo || '尚未配號')}｜${esc(CARD.status)}</span></h2>`;
+  html += ok
+    ? '<div class="sub" style="color:var(--ok)">資料完整，可以列印與匯出。</div>'
+    : `<div class="msg err">待補 ${CARD.missing.length} 項，補齊前不能列印或匯出：${esc(CARD.missing.map(lab).join('、'))}</div>`;
+  CARD.sections.forEach(sec => {
+    html += `<div class="grp" style="margin-top:12px;font-weight:600">${esc(sec.t)}</div><table><tbody>`;
+    sec.f.forEach(x => {
+      const val = CARD.fields[x.k] || '';
+      const mark = x.s ? ' 🔵' : '';
+      if (x.s && isHR){
+        html += `<tr><th style="width:170px">${esc(x.l)}${mark}</th><td><input id="sn-${x.k}" value="${esc(val)}" style="width:100%"></td></tr>`;
+      } else {
+        html += `<tr><th style="width:170px">${esc(x.l)}${mark}</th><td>${val ? esc(val) : '<span class="pill bad">待補</span>'}</td></tr>`;
+      }
+    });
+    html += '</tbody></table>';
+  });
+  html += `<div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
+    ${isHR ? '<button class="act ghost" onclick="saveSens()">儲存管制資料</button>' : ''}
+    <button class="act" ${ok ? '' : 'disabled'} onclick="printCard()">列印／存成 PDF</button>
+    <button class="act" ${ok ? '' : 'disabled'} onclick="exportCardXlsx()">匯出 Excel</button>
+    <button class="act ghost" onclick="closeCard()">關閉</button></div>`;
+  box.innerHTML = html;
+  box.style.display = '';
+  box.scrollIntoView({ behavior:'smooth', block:'start' });
+}
+function saveSens(){
+  const args = { id: CARD.id };
+  CARD.sections.forEach(sec => sec.f.forEach(x => {
+    if (!x.s) return;
+    const el = document.getElementById('sn-' + x.k);
+    if (el) args[x.k] = el.value.trim();
+  }));
+  act('sensSave', args).then(ok => { if (ok) loadCard(ja(CARD.id)); });
+}
+function printCard(){
+  if (!CARD || CARD.missing.length) return;
+  const body = CARD.sections.map(sec =>
+    `<h3>${esc(sec.t)}</h3><table>${sec.f.map(x => `<tr><th>${esc(x.l)}</th><td>${esc(CARD.fields[x.k] || '')}</td></tr>`).join('')}</table>`
+  ).join('');
+  document.getElementById('cardPrint').innerHTML =
+    `<h2>員工資料卡</h2><div>員工編號：${esc(CARD.empNo)}　列印日期：${new Date().toLocaleDateString('zh-TW')}　來源：WORKERSSS.（人事專案管理系統）</div>${body}
+     <div style="margin-top:24px">員工簽名：__________________　　　人事確認：__________________</div>`;
+  srv('cardLog', { id: CARD.id, type: '列印' }).catch(() => {});
+  window.print();
+}
+async function exportCardXlsx(){
+  if (!CARD || CARD.missing.length) return;
+  try {
+    const X = await loadXLSX();
+    const aoa = [['欄位', '內容']];
+    CARD.sections.forEach(sec => {
+      aoa.push([sec.t, '']);
+      sec.f.forEach(x => aoa.push([x.l, CARD.fields[x.k] || '']));
+    });
+    const wb = X.utils.book_new();
+    const ws = X.utils.aoa_to_sheet(aoa);
+    ws['!cols'] = [{wch:24}, {wch:60}];
+    X.utils.book_append_sheet(wb, ws, '員工資料卡');
+    X.writeFile(wb, '資料卡_' + (CARD.empNo || CARD.fields.name) + '.xlsx');
+    srv('cardLog', { id: CARD.id, type: 'Excel' }).catch(() => {});
+  } catch(e){ alert(e.message); }
 }
 
 // ---------- 啟動 ----------
