@@ -397,12 +397,13 @@ function renderComp(){
   gate.style.display='none'; panel.style.display='block';
   document.getElementById('compBody').innerHTML = D.comp.map(c=>{
     const ceil = (D.ceilings[c['事業體']]||{ceiling:{}}).ceiling[c['職等']];
-    const over = Number(c['薪資']) > ceil;
+    const noCeil = typeof ceil !== 'number';
+    const over = noCeil || Number(c['薪資']) > ceil;
     const isDraft = String(c['狀態']).startsWith('草案');
     const btn = isDraft ? `<input id="at-${esc(c.id)}" placeholder="附件 Drive ID">
       <button class="act" onclick="signComp('${ja(c.id)}')">標記紙本已簽回</button>` : '—';
     return `<tr><td>${esc(c['員工編號'])}</td><td>${esc((D.ceilings[c['事業體']]||{}).name||c['事業體'])}</td><td>${esc(c['職等'])} / ${Number(c['薪資']).toLocaleString()}</td>
-      <td>${ceil?ceil.toLocaleString():'—'} ${over?'<span class="pill bad">超過天花板</span>':''}</td>
+      <td>${ceil?ceil.toLocaleString():'—'} ${over?(noCeil?'<span class="pill bad">無對應天花板</span>':'<span class="pill bad">超過天花板</span>'):''}</td>
       <td><span class="pill ${isDraft?'warn':'ok'}">${esc(c['狀態'])}</span></td><td>${esc(c['附件DriveID']||'—')}</td><td>${btn}</td></tr>`;
   }).join('');
 }
