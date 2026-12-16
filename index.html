@@ -220,6 +220,56 @@
     header.top { padding:10px 14px; }
   }
 
+  /* Google 表單風格：卡片式欄位、主題可展開、開關與選項列 */
+  .formSec { background:#fff; border:1px solid var(--line); border-radius:12px; padding:18px 20px; box-shadow:var(--shadow); margin-bottom:14px; }
+  .frow { display:grid; grid-template-columns:200px 1fr; gap:4px 16px; align-items:center; padding:12px 0; border-bottom:1px solid var(--line); }
+  .frow:last-of-type { border-bottom:0; }
+  .frow .fl { font-weight:500; font-size:14px; }
+  .frow .fh { grid-column:2; color:var(--mute); font-size:12px; }
+  .frow input[type=text], .frow input:not([type]), .frow select { width:100%; max-width:440px; }
+  .colorSw { display:flex; align-items:center; gap:10px; }
+  .colorSw input[type=color] { width:46px; height:34px; padding:2px; border:1px solid #D5DCE8; border-radius:8px; }
+  .qcard { background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin-bottom:10px; box-shadow:var(--shadow); border-left:4px solid transparent; }
+  .qcard:focus-within { border-left-color:var(--accent); }
+  .qcard.off { opacity:.55; }
+  .qhead { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .qtitle { flex:1; min-width:200px; border:0; border-bottom:1px solid var(--line); border-radius:0; padding:6px 2px; font-size:15px; font-weight:500; background:transparent; }
+  .qtitle:focus { outline:none; border-bottom:2px solid var(--accent); }
+  .qtitle.static { border:0; padding:6px 2px; font-weight:600; color:var(--navBg); }
+  .qsel { min-width:150px; }
+  .qmeta { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-top:12px; padding-top:10px; border-top:1px solid var(--line); }
+  .qtog { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+  .chip { display:inline-block; font-size:12px; color:var(--mute); background:var(--bg); border-radius:6px; padding:2px 8px; }
+  .chip.sens { color:#2357B5; background:#E8F0FD; }
+  .sw { position:relative; display:inline-flex; align-items:center; gap:8px; cursor:pointer; font-size:13px; color:var(--ink); }
+  .sw input { position:absolute; opacity:0; width:0; height:0; margin:0; }
+  .sw .track { width:34px; height:20px; border-radius:999px; background:#CBD3DF; position:relative; flex:0 0 34px; transition:background .15s; }
+  .sw .track::after { content:''; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.2); transition:transform .15s; }
+  .sw input:checked + .track { background:var(--accent); }
+  .sw input:checked + .track::after { transform:translateX(14px); }
+  .sw input:focus-visible + .track { outline:2px solid var(--accent); outline-offset:2px; }
+  .sw.dis { opacity:.6; cursor:default; }
+  .optlist { margin-top:10px; }
+  .optrow { display:flex; align-items:center; gap:10px; padding:4px 0; }
+  .optrow .radio { width:14px; height:14px; border:1.5px solid #B9C3D2; border-radius:50%; flex:0 0 14px; }
+  .optrow input { flex:1; border:0; border-bottom:1px solid var(--line); border-radius:0; padding:6px 2px; }
+  .optrow input:focus { outline:none; border-bottom:2px solid var(--accent); }
+  .x { border:0; background:none; color:var(--mute); font-size:18px; cursor:pointer; width:28px; height:28px; border-radius:50%; line-height:1; }
+  .x:hover { background:var(--bg); color:var(--bad); }
+  .linkbtn { border:0; background:none; color:var(--accent); cursor:pointer; padding:6px 0; font-size:13px; font-family:inherit; font-weight:500; }
+  .linkbtn.danger { color:var(--bad); }
+  .emptyBox { border:1px dashed #C9D2E0; border-radius:12px; padding:18px; color:var(--mute); text-align:center; font-size:13px; }
+  details.tplSec { background:#fff; border:1px solid var(--line); border-radius:12px; margin-bottom:10px; box-shadow:var(--shadow); }
+  details.tplSec > summary { list-style:none; cursor:pointer; padding:14px 16px; display:flex; justify-content:space-between; align-items:center; gap:12px; font-weight:600; color:var(--navBg); }
+  details.tplSec > summary::-webkit-details-marker { display:none; }
+  details.tplSec > summary::after { content:'▾'; color:var(--mute); transition:transform .15s; }
+  details.tplSec:not([open]) > summary::after { transform:rotate(-90deg); }
+  details.tplSec .tplBody { padding:2px 14px 14px; }
+  .ptrow { display:grid; grid-template-columns:1fr 140px; gap:12px; align-items:center; padding:8px 0; border-bottom:1px solid var(--line); }
+  .ptrow input { width:140px; }
+  .cfgrid .f { display:block; font-size:12px; color:var(--mute); margin-bottom:4px; }
+  @media (max-width:560px) { .frow { grid-template-columns:1fr; } .frow .fh { grid-column:1; } .ptrow { grid-template-columns:1fr 110px; } }
+
 </style>
 </head>
 <body>
@@ -395,18 +445,28 @@
 
 <!-- ============ B 薪資 ============ -->
 <section id="comp">
-  <div class="note">薪資資料需輸入二次密碼，由後端以雜湊值驗證，解鎖 15 分鐘。</div>
   <div class="card" id="compGate">
     <h2>薪資區鎖定</h2>
-    <input type="password" id="pw" placeholder="二次密碼">
-    <button class="act" onclick="unlockComp()">解鎖</button>
+    <div class="sub">薪資資料需輸入二次密碼，後端以雜湊值驗證，解鎖 15 分鐘。</div>
+    <input type="password" id="pw" placeholder="二次密碼"> <button class="act" onclick="unlockComp()">解鎖</button>
     <div class="err" id="pwErr"></div>
   </div>
-  <div class="card" id="compPanel" style="display:none">
-    <h2>B｜薪資與異動草案</h2>
-    <div class="sub">草案 → 列印議定書 → 簽回後人事標記「紙本已簽回」才成為現行有效。</div>
-    <table><thead><tr><th>員工（假）</th><th>事業體</th><th>職等/薪資</th><th>天花板</th><th>狀態</th><th>簽回附件（Drive 檔案 ID）</th><th>操作</th></tr></thead>
-    <tbody id="compBody"></tbody></table>
+  <div id="compPanel" style="display:none">
+    <div class="card">
+      <h2>B｜薪資試算</h2>
+      <div class="sub">職等、工作類別、技術等級、管理職由資料卡帶入，不需重複輸入。試算不改動資料；存為草案後才進入簽回流程。</div>
+      <div class="frow"><div class="fl">員工</div><div><select id="sEmp"></select></div></div>
+      <div class="frow"><div class="fl">年資起算日</div><div><input type="date" id="sStart"><div class="fh">留空則以資料卡的到職日起算</div></div></div>
+      <div class="frow"><div class="fl">過渡撥補（元）</div><div><input type="number" id="sTrans" min="0" step="1" value="0"></div></div>
+      <div class="frow"><div class="fl">專案津貼</div><div><div id="sProjList"></div><button class="linkbtn" onclick="addProj()">＋ 新增專案津貼</button></div></div>
+      <div style="margin-top:12px"><button class="act ghost" onclick="calcSalary()">試算</button> <button class="act" onclick="draftSalary()">存為草案</button></div>
+      <div id="sPreview" style="margin-top:14px"></div>
+    </div>
+    <div class="card">
+      <h2>薪資草案與簽回</h2>
+      <div class="sub">草案簽回後成為現行有效；同一員工只保留一筆現行版本，舊版本標為已取代。</div>
+      <div id="sList"></div>
+    </div>
   </div>
 </section>
 
@@ -414,22 +474,27 @@
 <section id="event">
   <div class="card">
     <h2>C｜在職事件與獎懲提報</h2>
-    <div class="sub">禁用主觀詞（如：不符預期、能力不足）；需勾選已排除依法請假、休假日。</div>
-    <div>
-      <select id="evType"><option>嘉獎</option><option>小功</option><option>大功</option><option>申誡</option><option>警告</option><option>小過</option><option>大過</option></select>
-      <input id="evEmp" placeholder="員工（假）" value="測試員-丙">
-      <input id="evFacts" placeholder="具體事實與事證" size="40">
-      <label class="toggle"><input type="checkbox" id="evLeave"> 已排除請假/休假日</label>
-      <button class="act" onclick="submitEvent()">送出提報</button>
-      <div class="err" id="evErr"></div>
-    </div>
+    <div class="sub">員工由名單選擇（已配號且未離職）。禁用主觀詞；需確認已排除依法請假、休假日。</div>
+    <div class="frow"><div class="fl">員工</div><div><select id="evEmp"></select></div></div>
+    <div class="frow"><div class="fl">事件類型</div><div><select id="evType"></select><div class="fh">點數依「表單模板 → 在職評分點數」設定</div></div></div>
+    <div class="frow"><div class="fl">事件日期</div><div><input type="date" id="evDate"></div></div>
+    <div class="frow"><div class="fl">具體事實與事證</div><div><textarea id="evFacts" rows="3" style="width:100%;max-width:560px"></textarea></div></div>
+    <div class="frow"><div class="fl">請假確認</div><div><label class="sw"><input type="checkbox" id="evLeave"><span class="track"></span> 已排除依法請假、休假日</label></div></div>
+    <button class="act" onclick="submitEvent()">送出提報</button>
+    <div class="err" id="evErr"></div>
   </div>
   <div class="card">
-    <div style="display:flex;justify-content:space-between;align-items:center">
+    <h2>在職評分彙總</h2>
+    <div class="sub">統計期間內「已核定」事件的點數，只含本系統範圍內員工。</div>
+    <div class="frow"><div class="fl">統計期間</div><div><input type="date" id="scFrom"> 至 <input type="date" id="scTo"> <button class="act ghost" onclick="loadScore()">彙總</button></div></div>
+    <div id="scoreBox"></div>
+  </div>
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
       <h2>事件列表</h2>
-      <label class="toggle"><input type="checkbox" id="empView" onchange="renderEvents()"> 員工書面預覽（隱藏點數）</label>
+      <label class="sw"><input type="checkbox" id="empView" onchange="renderEvents()"><span class="track"></span> 員工書面預覽（隱藏點數）</label>
     </div>
-    <table><thead><tr><th>員工</th><th>類型</th><th>事實</th><th>狀態</th><th>點數</th><th>操作</th></tr></thead>
+    <table><thead><tr><th>員工</th><th>事件日期</th><th>類型</th><th>事實</th><th>狀態</th><th>點數</th><th>操作</th></tr></thead>
     <tbody id="evBody"></tbody></table>
   </div>
 </section>
@@ -437,9 +502,17 @@
 <!-- ============ D 離職 ============ -->
 <section id="off">
   <div class="card">
-    <h2>D｜離職交接與結案</h2>
-    <div class="sub">結案前須確認入職簽收的物品已全數回收，且直屬主管已完成交接。</div>
-    <table><thead><tr><th>員工（假）</th><th>離職類型</th><th>生效日</th><th>狀態</th><th>未回收物品</th><th>主管交接</th><th>操作</th></tr></thead>
+    <h2>D｜離職提報</h2>
+    <div class="sub">只能提報已完成物品簽收的員工；回收清單由簽收單上已簽收的物品帶入。</div>
+    <div class="frow"><div class="fl">員工</div><div><select id="offEmp"></select></div></div>
+    <div class="frow"><div class="fl">離職類型</div><div><select id="offType"></select></div></div>
+    <div class="frow"><div class="fl">生效日</div><div><input type="date" id="offDate"></div></div>
+    <button class="act" onclick="offReq()">提報離職</button>
+  </div>
+  <div class="card">
+    <h2>離職交接與結案</h2>
+    <div class="sub">結案前須確認物品已全數回收，且直屬主管已完成交接。結案後員工主檔、入職紀錄同步為離職。</div>
+    <table><thead><tr><th>員工</th><th>離職類型</th><th>生效日</th><th>狀態</th><th>未回收物品</th><th>主管交接</th><th>操作</th></tr></thead>
     <tbody id="offBody"></tbody></table>
   </div>
 </section>
@@ -498,23 +571,14 @@
 <section id="settings">
   <div class="card">
     <h2>公司設定</h2>
-    <div class="sub">LOGO 會顯示在左上角，系統主色會依 LOGO 自動帶出，可再手動調整。</div>
-    <div class="setGrid">
-      <div>
-        <label>公司 LOGO（JPG／PNG，300KB 以內）</label><br>
-        <input type="file" id="logoFile" accept="image/png,image/jpeg" onchange="pickLogo(this)">
-        <div class="sub" id="logoStatus"></div>
-        <div id="logoPreview"></div>
-        <label>系統主色 <input type="color" id="brandPick" value="#111111"></label>
-      </div>
-      <div>
-        <label>公司名稱 <input id="cName" size="28"></label><br>
-        <label>統一編號 <input id="cTax" size="12" maxlength="8"></label><br>
-        <label>公司電話 <input id="cPhone" size="16"></label><br>
-        <label>試算表連結 <input id="cSheet" size="34" placeholder="https://docs.google.com/spreadsheets/..."></label><br>
-        <label>專案編號 <input id="cProj" size="16"></label>
-      </div>
-    </div>
+    <div class="sub">LOGO 會顯示在左上角；系統主色預設取自 LOGO，也可以自行指定。</div>
+    <div class="frow"><div class="fl">公司 LOGO</div><div><input type="file" id="logoFile" accept="image/png,image/jpeg" onchange="pickLogo(this)"><div class="fh" id="logoStatus">JPG／PNG，300KB 以內</div><div id="logoPreview"></div></div></div>
+    <div class="frow"><div class="fl">系統主色</div><div class="colorSw"><input type="color" id="brandPick" value="#111111"><span class="sub" style="margin:0">點色塊可更換（作為按鈕與強調色）</span></div></div>
+    <div class="frow"><div class="fl">公司名稱</div><div><input id="cName" style="width:100%;max-width:440px"></div></div>
+    <div class="frow"><div class="fl">統一編號</div><div><input id="cTax" maxlength="8" style="width:100%;max-width:200px"></div></div>
+    <div class="frow"><div class="fl">公司電話</div><div><input id="cPhone" style="width:100%;max-width:240px"></div></div>
+    <div class="frow"><div class="fl">專案編號</div><div><input id="cProj" style="width:100%;max-width:240px"></div></div>
+    <div class="frow"><div class="fl">試算表連結</div><div><input id="cSheet" placeholder="https://docs.google.com/spreadsheets/…" style="width:100%;max-width:560px"></div></div>
     <button class="act" onclick="saveCompany()">儲存公司設定</button>
   </div>
   <div class="card">
@@ -770,27 +834,95 @@ function confirmOnb(idE){
 function closeOnb(idE){ act('onboardClose', {id: dj(idE)}); }
 
 // ---------- B 薪資（二次密碼由後端驗證） ----------
+let PROJ = [];
+let CALC_KEY = null;
+// 名單：有員工編號、未待確認、未離職（後端會再次檢查範圍與狀態）
+function rosterList(){ return (D.onboard || []).filter(o => o['員工編號'] && o['狀態'] !== '待確認' && o['狀態'] !== '離職'); }
+function rosterItems(){ return rosterList().map(o => ({ v: o['員工編號'], t: o['員工編號'] + '　' + o['姓名'] })); }
+function nameOf(empNo){ const o = (D.onboard || []).find(x => x['員工編號'] === empNo); return o ? o['姓名'] : ''; }
+function fillSel(id, items, placeholder){
+  const el = document.getElementById(id); if (!el) return;
+  const cur = el.value;
+  el.innerHTML = '<option value="">' + esc(placeholder) + '</option>' + items.map(i => '<option value="' + esc(i.v) + '">' + esc(i.t) + '</option>').join('');
+  if (cur && items.some(i => i.v === cur)) el.value = cur;
+}
 function renderComp(){
   const gate = document.getElementById('compGate'), panel = document.getElementById('compPanel');
   if (!D.comp) {
-    // 有權限但尚未解鎖 → 顯示密碼輸入；無權限 → 隱藏整個區塊
     const canUnlock = ['人事','專案經理','發起人'].includes(D.role);
     gate.style.display = canUnlock ? 'block' : 'none';
     panel.style.display = 'none';
     return;
   }
-  gate.style.display='none'; panel.style.display='block';
-  document.getElementById('compBody').innerHTML = D.comp.map(c=>{
-    const ceil = (D.ceilings[c['事業體']]||{ceiling:{}}).ceiling[c['職等']];
-    const noCeil = typeof ceil !== 'number';
-    const over = noCeil || Number(c['薪資']) > ceil;
-    const isDraft = String(c['狀態']).startsWith('草案');
-    const btn = isDraft ? `<input id="at-${esc(c.id)}" placeholder="附件 Drive ID">
-      <button class="act" onclick="signComp('${ja(c.id)}')">標記紙本已簽回</button>` : '—';
-    return `<tr><td>${esc(c['員工編號'])}</td><td>${esc((D.ceilings[c['事業體']]||{}).name||c['事業體'])}</td><td>${esc(c['職等'])} / ${Number(c['薪資']).toLocaleString()}</td>
-      <td>${ceil?ceil.toLocaleString():'—'} ${over?(noCeil?'<span class="pill bad">無對應天花板</span>':'<span class="pill bad">超過天花板</span>'):''}</td>
-      <td><span class="pill ${isDraft?'warn':'ok'}">${esc(c['狀態'])}</span></td><td>${esc(c['附件DriveID']||'—')}</td><td>${btn}</td></tr>`;
-  }).join('');
+  gate.style.display = 'none'; panel.style.display = 'block';
+  fillSel('sEmp', rosterItems(), '選擇員工');
+  renderProj();
+  renderCompList();
+}
+function addProj(){ PROJ.push({ name: '', amount: 0, stop: '' }); renderProj(); }
+function renderProj(){
+  const el = document.getElementById('sProjList'); if (!el) return;
+  el.innerHTML = PROJ.length ? PROJ.map((p, i) => `
+    <div class="ptrow">
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <input value="${esc(p.name)}" placeholder="專案名稱" oninput="PROJ[${i}].name=this.value" style="width:200px">
+        <input type="number" min="0" step="1" value="${esc(p.amount)}" placeholder="金額" oninput="PROJ[${i}].amount=this.value" style="width:120px">
+        <input value="${esc(p.stop)}" placeholder="停發條件（選填）" oninput="PROJ[${i}].stop=this.value" style="width:200px">
+      </div>
+      <button class="x" title="移除" onclick="PROJ.splice(${i},1);renderProj()">×</button>
+    </div>`).join('') : '<div class="sub">尚無專案津貼</div>';
+}
+function salaryArgs(){
+  const emp = document.getElementById('sEmp').value;
+  if (!emp) { alert('請先選擇員工'); return null; }
+  return {
+    empNo: emp,
+    startDate: document.getElementById('sStart').value || '',
+    projects: PROJ.map(p => ({ name: p.name, amount: Number(p.amount) || 0, stop: p.stop || '' })),
+    transition: Number(document.getElementById('sTrans').value) || 0
+  };
+}
+function calcSalary(){
+  const a = salaryArgs(); if (!a) return;
+  srv('salaryCalc', a).then(r => { CALC_KEY = JSON.stringify(a); renderCalc(r); }).catch(e => alert(e.message));
+}
+function draftSalary(){
+  const a = salaryArgs(); if (!a) return;
+  if (CALC_KEY !== JSON.stringify(a)) { alert('請先按「試算」確認結果；修改任何欄位後需重新試算'); return; }
+  act('salaryDraft', a).then(r => { if (r) { CALC_KEY = null; document.getElementById('sPreview').innerHTML = ''; toast('已存為草案 ' + r); } });
+}
+function renderCalc(r){
+  const m = n => Number(n || 0).toLocaleString();
+  document.getElementById('sPreview').innerHTML = `
+    <table><tbody>
+      <tr><td>員工</td><td>${esc(r.empNo)}　${esc(r.name)}　${esc(r.grade)}・${esc(r.level || '等級未填')}・${esc(r.workType || '工作類別未填')}</td></tr>
+      <tr><td>年資</td><td>起算 ${esc(r.startDate)}，滿 ${r.years} 年（年資本俸 = 起薪 ${m(r.start)} + 年數 × 增幅 ${m(r.step)}，上限 ${m(r.cap)}）</td></tr>
+      <tr><td>年資本俸</td><td>${m(r.base)}</td></tr>
+      <tr><td>職務津貼（區間下限）</td><td>${m(r.job)}</td></tr>
+      <tr><td>管理津貼</td><td>${m(r.mgmt)}</td></tr>
+      <tr><td><strong>工資小計（計入平均工資）</strong></td><td><strong>${m(r.fixed)}</strong> ${r.capReached ? '<span class="pill warn">已達職等天花板</span>' : ''}</td></tr>
+      <tr><td>專案津貼</td><td>${m(r.project)}</td></tr>
+      <tr><td>過渡撥補</td><td>${m(r.transition)}</td></tr>
+      <tr><td><strong>合計</strong></td><td><strong>${m(r.total)}</strong></td></tr>
+    </tbody></table>
+    ${(r.warn || []).map(w => `<div class="sub" style="margin-top:6px">※ ${esc(w)}</div>`).join('')}`;
+}
+function renderCompList(){
+  const el = document.getElementById('sList'); if (!el || !D.comp) return;
+  if (!D.comp.length) { el.innerHTML = '<div class="sub">尚無薪資草案</div>'; return; }
+  el.innerHTML = '<table><thead><tr><th>員工編號</th><th>職等</th><th>工資小計</th><th>職等天花板</th><th>狀態</th><th>簽回附件（Drive 檔案 ID）</th><th>操作</th></tr></thead><tbody>' +
+    D.comp.map(c => {
+      let calc = {}; try { calc = JSON.parse(c['試算JSON'] || '{}'); } catch (e) {}
+      const isDraft = String(c['狀態']).startsWith('草案');
+      const over = typeof calc.cap === 'number' && Number(c['薪資']) > calc.cap;
+      const btn = isDraft ? `<input id="at-${esc(c.id)}" placeholder="附件 Drive ID" style="width:180px">
+        <button class="act" onclick="signComp('${ja(c.id)}')">標記紙本已簽回</button>` : '—';
+      return `<tr><td>${esc(c['員工編號'])}　${esc(nameOf(c['員工編號']))}</td><td>${esc(c['職等'])}</td>
+        <td>${Number(c['薪資']).toLocaleString()} ${over ? '<span class="pill bad">超過天花板</span>' : ''}</td>
+        <td>${typeof calc.cap === 'number' ? calc.cap.toLocaleString() : '—'}</td>
+        <td><span class="pill ${isDraft ? 'warn' : 'ok'}">${esc(c['狀態'])}</span></td>
+        <td>${esc(c['附件DriveID'] || '—')}</td><td>${btn}</td></tr>`;
+    }).join('') + '</tbody></table>';
 }
 function unlockComp(){
   const pw = document.getElementById('pw').value;
@@ -804,61 +936,104 @@ function signComp(idE){
   act('compSign', {id, attachmentId:a});
 }
 
+function unlockComp(){
+  const pw = document.getElementById('pw').value;
+  srv('unlockSecond', {pw}).then(()=>{ document.getElementById('pwErr').textContent=''; refresh(); })
+    .catch(e=>{ document.getElementById('pwErr').textContent = e.message; });
+}
+function signComp(idE){
+  const id = dj(idE);
+  const a = document.getElementById('at-'+id).value.trim();
+  if (!a){ alert('必須填入已簽回附件的 Drive 檔案 ID'); return; }
+  act('compSign', {id, attachmentId:a});
+}
+
 // ---------- C 在職事件 ----------
+function renderEventForm(){
+  fillSel('evEmp', rosterItems(), '選擇員工');
+  fillSel('evType', (D.eventTypes || []).map(t => ({ v: t, t: t })), '選擇類型');
+}
 function submitEvent(){
   const type = document.getElementById('evType').value;
-  const emp = document.getElementById('evEmp').value.trim();
+  const emp = document.getElementById('evEmp').value;
+  const date = document.getElementById('evDate').value;
   const facts = document.getElementById('evFacts').value.trim();
   const leave = document.getElementById('evLeave').checked;
   let err = '';
-  if (!emp || !facts) err='員工與事實必填';
-  else if (FORBIDDEN_UI.find(w=>facts.includes(w))) err='禁用主觀詞，請改寫為具體事實';
-  else if (!leave) err='請勾選已排除依法請假、休假日';
+  if (!emp) err = '請選擇員工';
+  else if (!type) err = '請選擇事件類型';
+  else if (!date) err = '請填寫事件日期';
+  else if (!facts) err = '請填寫具體事實與事證';
+  else if (FORBIDDEN_UI.find(w => facts.includes(w))) err = '禁用主觀詞，請改寫為具體事實';
+  else if (!leave) err = '請確認已排除依法請假、休假日';
   document.getElementById('evErr').textContent = err;
   if (err) return;
-  act('eventSubmit', {type, emp, facts, leaveExcluded:leave}).then(r=>{
-    if (r) { document.getElementById('evFacts').value=''; document.getElementById('evLeave').checked=false; }
+  act('eventSubmit', { type, emp, facts, leaveExcluded: leave, date }).then(r => {
+    if (r) { document.getElementById('evFacts').value = ''; document.getElementById('evLeave').checked = false; }
   });
 }
-function decideEvent(idE, a){ act('eventDecide', {id: dj(idE), act:a}); }
+function loadScore(){
+  const f = document.getElementById('scFrom').value, t = document.getElementById('scTo').value;
+  if (!f || !t) { alert('請填寫統計期間'); return; }
+  srv('scoreSummary', { from: f, to: t }).then(rows => {
+    document.getElementById('scoreBox').innerHTML = rows.length
+      ? '<table><thead><tr><th>員工編號</th><th>姓名</th><th>已核定件數</th><th>點數合計</th></tr></thead><tbody>' +
+        rows.map(x => `<tr><td>${esc(x.empNo)}</td><td>${esc(x.name)}</td><td>${x.count}</td><td>${x.points > 0 ? '+' : ''}${x.points}</td></tr>`).join('') + '</tbody></table>'
+      : '<div class="sub" style="margin-top:8px">此期間沒有已核定的事件</div>';
+  }).catch(e => alert(e.message));
+}
+function decideEvent(idE, a){ act('eventDecide', { id: dj(idE), act: a }); }
 function renderEvents(){
+  renderEventForm();
   const el = document.getElementById('evBody');
-  if (!D.events) { el.innerHTML='<tr><td colspan="6" class="sub">此角色無在職事件權限</td></tr>'; return; }
+  if (!D.events) { el.innerHTML = '<tr><td colspan="7" class="sub">此角色無在職事件權限</td></tr>'; return; }
   const emp = document.getElementById('empView').checked;
-  const canDecide = D.role==='發起人';
-  el.innerHTML = D.events.map(e=>{
+  const canDecide = D.role === '發起人';
+  el.innerHTML = D.events.map(e => {
     const st = e['狀態'];
-    const cls = st==='已核定'?'ok':(st==='待核定'?'warn':'bad');
-    const btns = (!emp && canDecide && (st==='待核定'||st==='申訴中')) ?
+    const cls = st === '已核定' ? 'ok' : (st === '待核定' ? 'warn' : 'bad');
+    const btns = (!emp && canDecide && (st === '待核定' || st === '申訴中')) ?
       `<button class="act" onclick="decideEvent('${ja(e.id)}','approve')">核定</button>
-       ${st==='待核定'?`<button class="act ghost" onclick="decideEvent('${ja(e.id)}','appeal')">轉申訴</button>`:''}
+       ${st === '待核定' ? `<button class="act ghost" onclick="decideEvent('${ja(e.id)}','appeal')">轉申訴</button>` : ''}
        <button class="act ghost" onclick="decideEvent('${ja(e.id)}','revoke')">撤銷</button>` : '';
     const pts = e['點數'];
-    return `<tr><td>${esc(e['員工編號'])}</td><td>${esc(e['類型'])}</td><td>${esc(e['事實'])}</td><td><span class="pill ${cls}">${esc(st)}</span></td>
-      <td>${emp||pts===null?'（隱藏）':(pts>0?'+':'')+pts}</td><td>${btns}</td></tr>`;
-  }).join('');
+    return `<tr><td>${esc(e['員工編號'])}　${esc(nameOf(e['員工編號']))}</td><td>${esc(e['事件日期'] || '—')}</td><td>${esc(e['類型'])}</td><td>${esc(e['事實'])}</td>
+      <td><span class="pill ${cls}">${esc(st)}</span></td>
+      <td>${emp || pts === null ? '（隱藏）' : (pts > 0 ? '+' : '') + pts}</td><td>${btns}</td></tr>`;
+  }).join('') || '<tr><td colspan="7" class="sub">尚無事件</td></tr>';
 }
 
 // ---------- D 離職 ----------
 function renderOff(){
+  fillSel('offEmp', rosterItems(), '選擇員工');
+  fillSel('offType', ((D.opts && D.opts.offType) || ['自請','資遣','解僱','期滿']).map(t => ({ v: t, t: t })), '選擇離職類型');
   const el = document.getElementById('offBody');
-  if (!D.offs) { el.innerHTML='<tr><td colspan="7" class="sub">此角色無離職資料權限</td></tr>'; return; }
-  el.innerHTML = D.offs.map(f=>{
-    const items = JSON.parse(f['物品清單(JSON)']||'[]');
-    const missing = items.filter(a=>!a.ret);
-    const sup = f['主管交接']===true || String(f['主管交接']).toUpperCase()==='TRUE';
-    const open = f['狀態']==='待確認離職';
-    const canClose = open && missing.length===0 && sup && D.role==='人事';
-    return `<tr><td>${esc(f['員工編號'])}</td><td>${esc(f['離職類型'])}</td><td>${esc(f['生效日'])}</td>
-      <td><span class="pill ${open?'warn':'ok'}">${esc(f['狀態'])}</span></td>
-      <td>${items.length? (missing.length? missing.map(m=>`<label><input type="checkbox" ${open?'':'disabled'} onchange="retItem('${ja(f.id)}','${ja(m.n)}',this.checked)"> ${esc(m.n)}</label>`).join('<br>') : '已全數回收') : '—'}</td>
-      <td><label><input type="checkbox" ${sup?'checked':''} ${open?'':'disabled'} onchange="supOk('${ja(f.id)}',this.checked)"> 已交接</label></td>
-      <td><button class="act" ${canClose?'':'disabled'} onclick="closeOff('${ja(f.id)}')">確認離職結案</button></td></tr>`;
-  }).join('');
+  if (!D.offs) { el.innerHTML = '<tr><td colspan="7" class="sub">此角色無離職資料權限</td></tr>'; return; }
+  el.innerHTML = D.offs.map(f => {
+    let items = []; try { items = JSON.parse(f['物品清單(JSON)'] || '[]'); } catch (e) {}
+    const missing = items.filter(a => !a.ret);
+    const sup = f['主管交接'] === true || String(f['主管交接']).toUpperCase() === 'TRUE';
+    const open = f['狀態'] === '待確認離職';
+    const canClose = open && missing.length === 0 && sup && D.role === '人事';
+    return `<tr><td>${esc(f['員工編號'])}　${esc(nameOf(f['員工編號']))}</td><td>${esc(f['離職類型'])}</td><td>${esc(f['生效日'])}</td>
+      <td><span class="pill ${open ? 'warn' : 'ok'}">${esc(f['狀態'])}</span></td>
+      <td>${items.length ? (missing.length ? missing.map(m => `<label class="sw" style="display:flex;margin-bottom:4px"><input type="checkbox" ${open ? '' : 'disabled'} onchange="retItem('${ja(f.id)}','${ja(m.n)}',this.checked)"><span class="track"></span> ${esc(m.n)}</label>`).join('') : '已全數回收') : '—'}</td>
+      <td><label class="sw"><input type="checkbox" ${sup ? 'checked' : ''} ${open ? '' : 'disabled'} onchange="supOk('${ja(f.id)}',this.checked)"><span class="track"></span> 已交接</label></td>
+      <td><button class="act" ${canClose ? '' : 'disabled'} onclick="closeOff('${ja(f.id)}')">確認離職結案</button></td></tr>`;
+  }).join('') || '<tr><td colspan="7" class="sub">尚無離職紀錄</td></tr>';
 }
-function retItem(idE, nameE, v){ act('offboardUpdate', {id: dj(idE), itemName: dj(nameE), ret:v}); }
-function supOk(idE, v){ act('offboardUpdate', {id: dj(idE), supervisorOk:v}); }
-function closeOff(idE){ act('offboardClose', {id: dj(idE)}); }
+function offReq(){
+  const emp = document.getElementById('offEmp').value;
+  const type = document.getElementById('offType').value;
+  const date = document.getElementById('offDate').value;
+  if (!emp) return alert('請選擇員工');
+  if (!type) return alert('請選擇離職類型');
+  if (!date) return alert('請填寫生效日');
+  act('offboardRequest', { emp, type, date }).then(r => { if (r) document.getElementById('offDate').value = ''; });
+}
+function retItem(idE, nameE, v){ act('offboardUpdate', { id: dj(idE), itemName: dj(nameE), ret: v }); }
+function supOk(idE, v){ act('offboardUpdate', { id: dj(idE), supervisorOk: v }); }
+function closeOff(idE){ act('offboardClose', { id: dj(idE) }); }
 
 // ---------- E 稽核 ----------
 function renderAudit(){
@@ -1607,7 +1782,7 @@ function renderOnb(){
     const pill = st === '已配號' || st === '已結案' ? 'ok' : 'warn';
     const co = o['事業體'];
     const form = st === '待確認' ? `
-      <select id="co-${esc(o.id)}"><option value="">事業體</option><option value="TC">太綺水電 TC</option><option value="BJ">匠人本紀 BJ</option></select>
+      <select id="co-${esc(o.id)}"><option value="">事業體</option><option value="TC">太綺水電 TC</option></select>
       <input type="date" id="hd-${esc(o.id)}">
       <button class="act" onclick="confirmOnb('${ja(o.id)}')">人事確認</button>` : '';
     const card = isHR() ? ` <button class="act ghost" onclick="loadCard('${ja(o.id)}')">資料卡</button>` : '';
@@ -1625,7 +1800,7 @@ function renderOnb(){
 const TPL_CORE = ['empNo', 'name', 'company', 'hire'];
 const TPL_SEC_NAMES = ['一、基本資料', '二、通訊與緊急聯絡人', '三、學經歷、證照', '四、人事欄位'];
 const TPL_TYPE_NAME = { text:'文字', area:'多行文字', select:'下拉選單', date:'日期', num:'數字', phone:'電話', email:'Email', idno:'身分證字號', ro:'系統自動' };
-const TPL_OPT_LABEL = { gender:'性別', nationality:'國籍', marital:'婚姻', blood:'血型', relation:'緊急聯絡人關係', schoolStatus:'修學狀態', edu:'最高學歷', mil:'兵役', yn:'是／否（管理職）', pay:'計薪方式', dept:'部門', workType:'工作類別', grade:'職等', level:'等級', signDocs:'簽收文件清單', signItems:'簽收物品清單' };
+const TPL_OPT_LABEL = { gender:'性別', nationality:'國籍', marital:'婚姻', blood:'血型', relation:'緊急聯絡人關係', schoolStatus:'修學狀態', edu:'最高學歷', mil:'兵役', yn:'是／否（管理職）', pay:'計薪方式', dept:'部門', workType:'工作類別', grade:'職等', level:'等級', signDocs:'簽收文件清單', signItems:'簽收物品清單', offType:'離職類型' };
 // 人事流程說明中，系統原本沒有、可以作為自訂欄位補上的項目（不會自動加入，要人事按下才加）
 const TPL_SUGGEST = [
   { l:'出生地', sec:0, t:'text' },
@@ -1655,40 +1830,72 @@ function tplCustomSet(i, prop, v){
   if (prop === 't') renderTplCustom();
 }
 function tplOptSet(k, text){ tplDraft().opts[k] = text.split('\n').map(s => s.trim()).filter(Boolean); renderTplOpts(); }
+function swt(label, checked, disabled, js){
+  return `<label class="sw ${disabled ? 'dis' : ''}"><input type="checkbox" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''} onchange="${js}"><span class="track"></span>${label}</label>`;
+}
+// 清單編輯：scope 'o' 為系統選項清單（key 為鍵名），scope 'c' 為自訂欄位（key 為索引）
+function listRef(scope, key){
+  const d = tplDraft();
+  if (scope === 'c') { const c = d.card.custom[key]; c.opts = c.opts || []; return c.opts; }
+  if (!d.opts[key]) d.opts[key] = (D.opts[key] || []).slice();
+  return d.opts[key];
+}
+function tplListEdit(scope, key, j, op, v){
+  const L = listRef(scope, key);
+  if (op === 'add') L.push('');
+  else if (op === 'del') L.splice(j, 1);
+  else L[j] = v;
+  renderTplOpts();
+  if (scope === 'c') renderTplCustom();
+}
 function renderTplFields(){
   const d = tplDraft(); if (!d) return;
-  let h = '';
-  D.tplEdit.base.forEach(sec => {
-    h += `<div class="secTitle">${esc(sec.t)}</div><table><thead><tr><th style="width:36%">欄位名稱</th><th>代碼</th><th style="width:64px">顯示</th><th style="width:64px">必填</th><th>類型</th></tr></thead><tbody>`;
-    sec.rows.forEach(row => row.forEach(x => {
-      const o = d.card.fields[x.k] || {};
-      const core = TPL_CORE.indexOf(x.k) >= 0;
-      const shown = !o.hide;
-      const req = core || (o.req !== undefined ? !!o.req : !!x.req);
-      h += `<tr>
-        <td><input value="${esc(o.l !== undefined ? o.l : x.l)}" onchange="tplFieldSet('${x.k}','l',this.value)" style="width:100%"></td>
-        <td class="sub" style="margin:0">${esc(x.k)}</td>
-        <td><input type="checkbox" ${core ? 'disabled' : ''} ${shown ? 'checked' : ''} onchange="tplFieldSet('${x.k}','hide',!this.checked);renderTplFields()"></td>
-        <td><input type="checkbox" ${(x.t === 'ro' || core) ? 'disabled' : ''} ${req ? 'checked' : ''} onchange="tplFieldSet('${x.k}','req',this.checked)"></td>
-        <td class="sub" style="margin:0">${esc(TPL_TYPE_NAME[x.t] || x.t)}${x.s ? '・管制' : ''}${x.c ? '（條件必填）' : ''}</td></tr>`;
-    }));
-    h += '</tbody></table>';
-  });
-  document.getElementById('tplFields').innerHTML = h;
+  document.getElementById('tplFields').innerHTML = D.tplEdit.base.map((sec, si) => {
+    const rows = [].concat(...sec.rows);
+    return `<details class="tplSec" ${si === 0 ? 'open' : ''}>
+      <summary><span>${esc(sec.t)}</span><span class="chip">${rows.length} 題</span></summary>
+      <div class="tplBody">` + rows.map(x => {
+        const o = d.card.fields[x.k] || {};
+        const core = TPL_CORE.indexOf(x.k) >= 0;
+        const shown = core || !o.hide;
+        const req = core || (o.req !== undefined ? !!o.req : !!x.req);
+        const sysAuto = x.t === 'ro';
+        return `<div class="qcard ${shown ? '' : 'off'}">
+          <div class="qhead">
+            <input class="qtitle" value="${esc(o.l !== undefined ? o.l : x.l)}" onchange="tplFieldSet('${x.k}','l',this.value)">
+            <span class="chip">${esc(TPL_TYPE_NAME[x.t] || x.t)}${x.s ? ' · 管制' : ''}${x.c ? ' · 條件必填' : ''}</span>
+          </div>
+          <div class="qmeta">
+            <span class="sub" style="margin:0">代碼 ${esc(x.k)}${core ? ' · 核心欄位，不可隱藏' : ''}</span>
+            <div class="qtog">
+              ${swt('顯示', shown, core, `tplFieldSet('${x.k}','hide',!this.checked);renderTplFields()`)}
+              ${swt('必填', req, sysAuto || core, `tplFieldSet('${x.k}','req',this.checked)`)}
+            </div>
+          </div></div>`;
+      }).join('') + `</div></details>`;
+  }).join('');
 }
 function renderTplCustom(){
   const d = tplDraft(); if (!d) return;
   const selTypes = Object.keys(TPL_TYPE_NAME).filter(t => t !== 'ro' && t !== 'idno');
   document.getElementById('tplCustom').innerHTML = d.card.custom.length ? d.card.custom.map((c, i) => `
-    <div class="listItem"><div class="ecEdit">
-      <div><label class="f">欄位名稱</label><input value="${esc(c.l)}" onchange="tplCustomSet(${i},'l',this.value)" style="width:100%"></div>
-      <div><label class="f">放在哪一區</label><select onchange="tplCustomSet(${i},'sec',Number(this.value))" style="width:100%">${TPL_SEC_NAMES.map((n, j) => `<option value="${j}" ${j == c.sec ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
-      <div><label class="f">欄位類型</label><select onchange="tplCustomSet(${i},'t',this.value)" style="width:100%">${selTypes.map(t => `<option value="${t}" ${t === c.t ? 'selected' : ''}>${TPL_TYPE_NAME[t]}</option>`).join('')}</select></div>
-      <div><label class="f">設定</label><label><input type="checkbox" ${c.req ? 'checked' : ''} onchange="tplCustomSet(${i},'req',this.checked)"> 必填</label>　<label><input type="checkbox" ${c.s ? 'checked' : ''} onchange="tplCustomSet(${i},'s',this.checked)"> 管制</label></div>
-      ${c.t === 'select' ? `<div class="wide"><label class="f">選項（一行一個）</label><textarea rows="3" onchange="tplCustomSet(${i},'opts',this.value.split('\\n').map(s => s.trim()).filter(Boolean))" style="width:100%">${esc((c.opts || []).join('\n'))}</textarea></div>` : ''}
-    </div>
-    <div class="ecFoot" style="margin-top:8px"><button class="act ghost" onclick="tplDelCustom(${i})">刪除此欄位</button></div></div>`).join('')
-    : '<div class="sub">尚無自訂欄位</div>';
+    <div class="qcard">
+      <div class="qhead">
+        <input class="qtitle" value="${esc(c.l)}" placeholder="問題名稱" onchange="tplCustomSet(${i},'l',this.value)">
+        <select class="qsel" onchange="tplCustomSet(${i},'t',this.value)">${selTypes.map(t => `<option value="${t}" ${t === c.t ? 'selected' : ''}>${TPL_TYPE_NAME[t]}</option>`).join('')}</select>
+      </div>
+      ${c.t === 'select' ? `<div class="optlist">${(c.opts || []).map((v, j) => `
+        <div class="optrow"><span class="radio"></span><input value="${esc(v)}" onchange="tplListEdit('c',${i},${j},'set',this.value)">
+        <button class="x" title="刪除選項" onclick="tplListEdit('c',${i},${j},'del')">×</button></div>`).join('')}
+        <button class="linkbtn" onclick="tplListEdit('c',${i},0,'add')">＋ 新增選項</button></div>` : ''}
+      <div class="qmeta">
+        <div class="qtog">
+          <select onchange="tplCustomSet(${i},'sec',Number(this.value))">${TPL_SEC_NAMES.map((n, j) => `<option value="${j}" ${j == c.sec ? 'selected' : ''}>${n}</option>`).join('')}</select>
+          ${swt('必填', c.req, false, `tplCustomSet(${i},'req',this.checked)`)}
+          ${swt('管制', c.s, false, `tplCustomSet(${i},'s',this.checked)`)}
+        </div>
+        <button class="linkbtn danger" onclick="tplDelCustom(${i})">刪除此欄位</button>
+      </div></div>`).join('') : '<div class="emptyBox">尚無自訂欄位。按下方「新增自訂欄位」加入。</div>';
 }
 function tplAddCustom(){
   tplDraft().card.custom.push({ k: 'x' + Math.random().toString(36).slice(2, 10), sec: 0, l: '新欄位', t: 'text', opts: null, req: false, s: false });
@@ -1712,10 +1919,16 @@ function tplSuggest(){
 }
 function renderTplOpts(){
   const d = tplDraft(); if (!d) return;
-  document.getElementById('tplOpts').innerHTML = '<div class="ecEdit">' + D.tplEdit.editable.map(k => {
-    const list = d.opts[k] || D.opts[k] || [];
-    return `<div><label class="f">${esc(TPL_OPT_LABEL[k] || k)}</label><textarea rows="${Math.min(8, Math.max(3, list.length))}" onchange="tplOptSet('${k}',this.value)" style="width:100%">${esc(list.join('\n'))}</textarea></div>`;
-  }).join('') + '</div>';
+  document.getElementById('tplOpts').innerHTML = D.tplEdit.editable.map(k => {
+    const L = listRef('o', k);
+    return `<div class="formSec" style="margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
+        <strong style="color:var(--navBg)">${esc(TPL_OPT_LABEL[k] || k)}</strong><span class="chip">${L.length} 個選項</span></div>
+      <div class="optlist">${L.map((v, j) => `
+        <div class="optrow"><span class="radio"></span><input value="${esc(v)}" onchange="tplListEdit('o','${k}',${j},'set',this.value)">
+        <button class="x" title="刪除選項" onclick="tplListEdit('o','${k}',${j},'del')">×</button></div>`).join('')}</div>
+      <button class="linkbtn" onclick="tplListEdit('o','${k}',0,'add')">＋ 新增選項</button></div>`;
+  }).join('');
 }
 function renderTplPoints(){
   if (!D.tplEdit) return;
@@ -1743,12 +1956,15 @@ function tplReloadAfter(p, msg){
 }
 function saveTplCard(){
   const d = tplDraft();
-  tplReloadAfter(act('tplSave', { module: 'card', json: JSON.stringify(d.card) }), '欄位設定已套用');
+  const card = JSON.parse(JSON.stringify(d.card));
+  const bad = card.custom.find(c => !String(c.l || '').trim() || (c.t === 'select' && !(c.opts || []).filter(x => String(x).trim()).length));
+  if (bad) { alert('自訂欄位需要名稱；下拉選單至少要有一個選項'); return; }
+  card.custom.forEach(c => { if (c.opts) c.opts = c.opts.map(x => String(x).trim()).filter(Boolean); });
+  tplReloadAfter(act('tplSave', { module: 'card', json: JSON.stringify(card) }), '欄位設定已套用');
 }
 function saveTplOpts(){
-  const d = tplDraft();
   const all = {};
-  D.tplEdit.editable.forEach(k => { all[k] = d.opts[k] || D.opts[k]; });
+  D.tplEdit.editable.forEach(k => { all[k] = listRef('o', k).map(x => String(x).trim()).filter(Boolean); });
   tplReloadAfter(act('tplSave', { module: 'opts', json: JSON.stringify(all) }), '選項清單已套用');
 }
 function resetTplCard(){
@@ -1838,7 +2054,7 @@ let RULE_DRAFT = null;
 function renderRules(){
   if (!D.tplEdit || !D.tplEdit.salary) return;
   if (!RULE_DRAFT) RULE_DRAFT = JSON.parse(JSON.stringify(D.tplEdit.salary));
-  document.getElementById('ruleCo').innerHTML = ['TC', 'BJ'].map(c => `<button class="${c === RULE_CO ? 'on' : ''}" onclick="RULE_CO='${c}';renderRules()">${esc(RULE_DRAFT[c].name)}</button>`).join('');
+  document.getElementById('ruleCo').innerHTML = ['TC'].map(c => `<button class="${c === RULE_CO ? 'on' : ''}" onclick="RULE_CO='${c}';renderRules()">${esc(RULE_DRAFT[c].name)}</button>`).join('');
   const co = RULE_DRAFT[RULE_CO];
   const lv = ['一級', '二級', '三級', '四級'];
   const num = (i, p) => `<input type="number" value="${co.grades[i][p]}" style="width:96px" onchange="ruleSet(${i},'${p}',Number(this.value))">`;
