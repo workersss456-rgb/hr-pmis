@@ -1073,11 +1073,11 @@ function renderCostView(r){
   const tb = (heads, rows) => `<div style="overflow:auto"><table><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(x => `<tr>${x.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   document.getElementById('costBox').innerHTML =
     `<h3>${esc(r.year)} 年費率</h3>` +
-    tb(['項目', '比率'], [['勞保費率', pc(rt.labor)], ['員工負擔比率', pc(rt.laborEmp)], ['公司負擔比率', pc(rt.laborCo)], ['勞退公司提繳率', pc(rt.pensionCo)], ['職災費率', pc(rt.occ)]]) +
+    tb(['費率項目', '比率'], RATE_LABELS.map(([k, l]) => [l, fmtRate(rt[k])])) +
     '<h3 style="margin-top:14px">勞保級距</h3>' + tb(['級', '投保金額', '員工負擔', '公司負擔'], r.labor.map(x => [x.level, m(x.amount), m(x.emp), m(x.co)])) +
     '<h3 style="margin-top:14px">健保級距（眷口為本人加 N 眷的總額）</h3>' + tb(['級', '投保金額', '本人', '本人+1眷', '本人+2眷', '本人+3眷', '公司負擔', '政府補助'], r.health.map(x => [x.level, m(x.amount), m(x.self), m(x.d1), m(x.d2), m(x.d3), m(x.co), m(x.sub)])) +
     '<h3 style="margin-top:14px">勞退級距</h3>' + tb(['級', '提繳工資', '公司提繳'], r.pension.map(x => [x.level, m(x.amount), m(x.co)])) +
-    '<h3 style="margin-top:14px">職災級距</h3>' + tb(['級', '投保金額', '公司負擔'], r.occ.map(x => [x.level, m(x.amount), m(x.co)]));
+    '<h3 style="margin-top:14px">職保級距</h3>' + tb(['級', '投保金額', '公司負擔'], r.occ.map(x => [x.level, m(x.amount), m(x.co)]));
 }
 
 // ---------- 二次密碼：需要時先解鎖，再執行原本的動作 ----------
@@ -1103,10 +1103,24 @@ const BRK_SHEETS = {
   '費率': ['項目', '數值'],
   '勞保': ['級別', '投保金額'],
   '勞退': ['級別', '投保金額'],
-  '職災': ['級別', '投保金額'],
+  '職保': ['級別', '投保金額'],
   '健保': ['級別', '投保金額', '本人', '本人+1眷', '本人+2眷', '本人+3眷', '投保單位負擔', '政府補助']
 };
-const BRK_ORDER = ['費率', '勞保', '勞退', '職災', '健保'];
+const BRK_ORDER = ['費率', '勞保', '勞退', '職保', '健保'];
+// 五個費率：內部代號 ↔ 畫面與 Excel 使用的中文名稱（全系統只用這一份對照）
+const RATE_LABELS = [['labor', '勞保費率'], ['laborEmp', '員工負擔比率'], ['laborCo', '公司負擔比率'], ['pensionCo', '勞退公司提繳率'], ['occ', '職保費率']];
+// 小數轉百分比顯示，例如 0.0011 → 0.11%；未匯入顯示「未匯入」
+function fmtRate(v){
+  if (v === null || v === undefined || v === '') return '未匯入';
+  return (Number(v) * 100).toFixed(3).replace(/0+$/, '').replace(/\.$/, '') + '%';
+}
+// 單一年度的費率卡片（薪資規則頁、匯入預覽共用）
+function renderRateCard(year, rt){
+  if (!rt) return `<div class="err" style="margin-top:6px">${esc(year)} 年：費率尚未匯入，請用含「費率」工作表的 Excel 匯入</div>`;
+  return `<table style="margin-top:6px"><thead><tr><th>費率項目</th><th>比率</th></tr></thead><tbody>` +
+    RATE_LABELS.map(([k, l]) => `<tr><td>${l}</td><td>${rt[k] === null || rt[k] === undefined ? '<span class="err">未匯入</span>' : fmtRate(rt[k])}</td></tr>`).join('') +
+    `</tbody></table>`;
+}
 let BRK_PENDING = null;
 function downloadBrkTemplate(){
   const year = document.getElementById('bYear').value.trim();
@@ -1120,7 +1134,7 @@ function downloadBrkTemplate(){
     ]), '說明');
     BRK_ORDER.forEach(t => {
       const rows = t === '費率'
-        ? [BRK_SHEETS[t], ['勞保費率', ''], ['員工負擔比率', ''], ['公司負擔比率', ''], ['勞退公司提繳率', ''], ['職災費率', '']]
+        ? [['項目', '數值', '填寫說明（此欄不匯入）'], ['勞保費率', '', '小數，例如 12.5% 填 0.125'], ['員工負擔比率', '', '小數，例如 20% 填 0.2'], ['公司負擔比率', '', '小數，例如 70% 填 0.7'], ['勞退公司提繳率', '', '小數，例如 6% 填 0.06'], ['職保費率', '', '依行業別費率填小數，例如 0.11% 填 0.0011；空白不可匯入']]
         : [BRK_SHEETS[t]];
       X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(rows), t);
     });
@@ -1152,7 +1166,7 @@ function parseBrkWorkbook(X, wb, year){
     if (!ws) { errors.push({ sheet: t, row: 0, msg: '缺少工作表' }); return; }
     const rows = X.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
     if (t === '費率') {
-      const map = { '勞保費率': 'labor', '員工負擔比率': 'laborEmp', '公司負擔比率': 'laborCo', '勞退公司提繳率': 'pensionCo', '職災費率': 'occ' };
+      const map = Object.fromEntries(RATE_LABELS.map(([k, l]) => [l, k]));
       const got = {};
       rows.slice(1).forEach((c, ix) => {
         const name = String(c[0]).trim();
@@ -1232,7 +1246,7 @@ function renderBrkPreview(errors, warnings, overwrite){
   const box = document.getElementById('brkPreview');
   const info = BRK_PENDING ? BRK_PENDING.info : {};
   const summary = BRK_ORDER.map(t => {
-    if (t === '費率') { const r = info[t]; return `<tr><td>費率</td><td colspan="4">${r ? Object.keys(r).map(k => k + ' ' + (r[k] * 100).toFixed(2) + '%').join('、') : '沒有資料'}</td></tr>`; }
+    if (t === '費率') { const r = info[t]; return `<tr><td>費率</td><td colspan="4">${r ? RATE_LABELS.map(([k, l]) => l + ' ' + fmtRate(r[k])).join('、') : '沒有資料'}</td></tr>`; }
     const l = info[t] || [];
     if (!l.length) return `<tr><td>${t}</td><td colspan="4" class="sub">沒有資料</td></tr>`;
     const first = l.slice(0, 3).map(x => x.level + ':' + x.amount).join('、');
@@ -1260,12 +1274,17 @@ function brkConfirm(){
       }).catch(e => alert(e.message));
   });
 }
+// 已匯入狀態：每個年度列出各表級數，並顯示該年度的五項費率（含職保費率）
 function loadBrkStatus(){
-  srv('payBrkYears', {}).then(y => {
-    const ks = Object.keys(y);
-    document.getElementById('brkStatus').innerHTML = ks.length
-      ? ks.map(k => k + ' 年：' + Object.keys(y[k]).map(t => t + ' ' + y[k][t] + ' 級').join('、')).join('<br>')
-      : '尚未匯入任何級距';
+  srv('payBrkYears', {}).then(r => {
+    const box = document.getElementById('brkStatus');
+    const years = Object.keys(Object.assign({}, r.years, r.rates)).sort();
+    if (!years.length) { box.innerHTML = '尚未匯入任何級距'; return; }
+    box.innerHTML = years.map(y => {
+      const t = (r.years || {})[y] || {};
+      const lv = Object.keys(t).map(k => k + ' ' + t[k] + ' 級').join('、') || '級距尚未匯入';
+      return `<div style="margin-bottom:12px"><b>${esc(y)} 年</b>：${esc(lv)}${renderRateCard(y, (r.rates || {})[y])}</div>`;
+    }).join('');
   }).catch(() => {});
 }
 
@@ -1371,7 +1390,7 @@ function renderPayCalc(r){
     ${row('勞退自提（' + r.pension.vol + '%）', '−' + m(r.pension.self))}
     ${row('代扣所得稅', '−' + m(r.incomeTax))}${row('福利金', '−' + m(r.welfare))}
     ${row('<b>核定薪資（實發）</b>', '<b>' + m(r.net) + '</b>')}
-    ${row('勞保公司負擔', m(r.labor.co))}${row('健保公司負擔', m(r.health.co))}${row('勞退公司提繳', m(r.pension.co))}${row('職災公司負擔', m(r.occ.co))}
+    ${row('勞保公司負擔', m(r.labor.co))}${row('健保公司負擔', m(r.health.co))}${row('勞退公司提繳', m(r.pension.co))}${row('職保公司負擔', m(r.occ.co))}
     ${row('<b>公司總支出</b>', '<b>' + m(r.companyTotal) + '</b>')}
   </tbody></table>${(r.warn || []).map(w => `<div class="sub" style="margin-top:6px">※ ${esc(w)}</div>`).join('')}`;
 }
