@@ -304,6 +304,20 @@
   .docName { font-weight:500; font-size:14px; }
   .docActs { display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:flex-end; }
   @media (max-width:640px) { .docRow { grid-template-columns:1fr; } .docActs { justify-content:flex-start; } }
+  /* 在職事件主頁：提報／待審核兩區塊並排、等高 */
+  .evHomeGrid { display:grid; grid-template-columns:1fr 1fr; gap:16px; align-items:stretch; }
+  .evHomeGrid > .card { margin-bottom:0; height:680px; overflow:auto; display:flex; flex-direction:column; }
+  .evHomeGrid .frow { grid-template-columns:110px minmax(0,1fr); }
+  .evHomeGrid .frow textarea { max-width:100%; }
+  .evHomeGrid .subnav { margin-bottom:10px; }
+  /* 三欄格：假別與加班每列最多 3 個項目（手機 2 個） */
+  .grid3 { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px 14px; }
+  .grid3 label { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:13px; color:var(--mute); background:var(--soft); border:1px solid var(--line); border-radius:8px; padding:8px 10px; min-width:0; }
+  .grid3 input { width:110px; }
+  .filterBar { display:flex; gap:12px 14px; flex-wrap:wrap; align-items:flex-end; }
+  .filterBar label.f { display:block; font-size:12px; color:var(--mute); margin-bottom:4px; }
+  @media (max-width:900px) { .evHomeGrid { grid-template-columns:1fr; } .evHomeGrid > .card { height:auto; } }
+  @media (max-width:560px) { .grid3 { grid-template-columns:repeat(2,minmax(0,1fr)); } .grid3 input { width:90px; } }
 </style>
 </head>
 <body>
@@ -499,30 +513,59 @@
 
 <!-- ============ C 在職事件 ============ -->
 <section id="event">
-  <div class="card">
-    <h2>在職事件與獎懲提報</h2>
-    <div class="sub">員工由名單選擇（已配號且未離職）。禁用主觀詞；需確認已排除依法請假、休假日。</div>
-    <div class="frow"><div class="fl">員工</div><div><select id="evEmp"></select></div></div>
-    <div class="frow"><div class="fl">事件類型</div><div><select id="evType"></select><div class="fh">點數依「表單模板 → 在職評分點數」設定</div></div></div>
-    <div class="frow"><div class="fl">事件日期</div><div><input type="date" id="evDate"></div></div>
-    <div class="frow"><div class="fl">具體事實與事證</div><div><textarea id="evFacts" rows="3" style="width:100%;max-width:560px"></textarea></div></div>
-    <div class="frow"><div class="fl">請假確認</div><div><label class="sw"><input type="checkbox" id="evLeave"><span class="track"></span> 已排除依法請假、休假日</label></div></div>
-    <button class="act" onclick="submitEvent()">送出提報</button>
-    <div class="err" id="evErr"></div>
+  <div class="subnav">
+    <button class="on" data-epane="evHome" onclick="showEvPane('evHome')">主頁</button>
+    <button data-epane="evList" onclick="showEvPane('evList')">事件列表</button>
   </div>
-  <div class="card">
-    <h2>在職評分彙總</h2>
-    <div class="sub">統計期間內「已核定」事件的點數，只含本系統範圍內員工。</div>
-    <div class="frow"><div class="fl">統計期間</div><div><input type="date" id="scFrom"> 至 <input type="date" id="scTo"> <button class="act ghost" onclick="loadScore()">彙總</button></div></div>
-    <div id="scoreBox"></div>
-  </div>
-  <div class="card">
-    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-      <h2>事件列表</h2>
-      <label class="sw"><input type="checkbox" id="empView" onchange="renderEvents()"><span class="track"></span> 員工書面預覽（隱藏點數）</label>
+
+  <div id="evHome" class="pane on">
+    <div class="evHomeGrid">
+      <div class="card">
+        <h2>區塊一、在職事件與獎懲提報</h2>
+        <div class="sub">員工由名單選擇（已配號且未離職）。禁用主觀詞；需確認已排除依法請假、休假日。</div>
+        <div class="frow"><div class="fl">員工</div><div><select id="evEmp"></select></div></div>
+        <div class="frow"><div class="fl">事件類型</div><div><select id="evType"></select><div class="fh">點數依「表單模板 → 在職評分點數」設定</div></div></div>
+        <div class="frow"><div class="fl">事件日期</div><div><input type="date" id="evDate"></div></div>
+        <div class="frow"><div class="fl">具體事實與事證</div><div><textarea id="evFacts" rows="4" style="width:100%"></textarea></div></div>
+        <div class="frow"><div class="fl">請假確認</div><div><label class="sw"><input type="checkbox" id="evLeave"><span class="track"></span> 已排除依法請假、休假日</label></div></div>
+        <div style="margin-top:12px"><button class="act" onclick="submitEvent()">送出提報</button></div>
+        <div class="err" id="evErr"></div>
+      </div>
+      <div class="card">
+        <h2>區塊二、待審核／歸檔</h2>
+        <div class="sub">待審核為待核定與申訴中，可核定、轉申訴或撤銷；歸檔為已核定與已撤銷，唯讀。</div>
+        <div class="subnav">
+          <button class="on" data-evq="review" onclick="showEvQueue('review')">待審核 <span id="evCntReview">0</span></button>
+          <button data-evq="archive" onclick="showEvQueue('archive')">歸檔 <span id="evCntArchive">0</span></button>
+        </div>
+        <div id="evQueue" style="overflow:auto"></div>
+      </div>
     </div>
-    <table><thead><tr><th>員工</th><th>事件日期</th><th>類型</th><th>事實</th><th>狀態</th><th>點數</th><th>操作</th></tr></thead>
-    <tbody id="evBody"></tbody></table>
+  </div>
+
+  <div id="evList" class="pane">
+    <div class="card">
+      <h2>事件列表</h2>
+      <div class="sub">可依事件日期（統計期間）、部門、狀態篩選；上方輸入姓名或職編即可快速查詢。</div>
+      <div class="filterBar">
+        <div><label class="f">快速查詢（姓名／職編）</label><input id="evQ" placeholder="輸入姓名或職編" oninput="renderEvList()" style="width:220px" autocomplete="off"></div>
+        <div><label class="f">部門</label><select id="evDeptF" onchange="renderEvList()"><option value="">全部部門</option></select></div>
+        <div><label class="f">狀態</label><select id="evStF" onchange="renderEvList()"><option value="">全部狀態</option><option>待核定</option><option>申訴中</option><option>已核定</option><option>已撤銷</option></select></div>
+        <div><label class="f">統計期間（起）</label><input type="date" id="evFromF" onchange="renderEvList()"></div>
+        <div><label class="f">統計期間（迄）</label><input type="date" id="evToF" onchange="renderEvList()"></div>
+        <div><button class="act ghost" onclick="evFilterReset()">清除篩選</button></div>
+        <label class="sw" style="margin-left:auto"><input type="checkbox" id="empView" onchange="renderEvList()"><span class="track"></span> 員工書面預覽（隱藏點數）</label>
+      </div>
+      <div id="evStat" class="sub" style="margin-top:12px"></div>
+      <div style="overflow:auto"><table><thead><tr><th>員工</th><th>部門</th><th>事件日期</th><th>類型</th><th>事實</th><th>狀態</th><th>點數</th><th>操作</th></tr></thead>
+      <tbody id="evBody"></tbody></table></div>
+    </div>
+    <div class="card">
+      <h2>在職評分彙總</h2>
+      <div class="sub">統計期間內「已核定」事件的點數，只含本系統範圍內員工。</div>
+      <div class="frow"><div class="fl">統計期間</div><div><input type="date" id="scFrom"> 至 <input type="date" id="scTo"> <button class="act ghost" onclick="loadScore()">彙總</button></div></div>
+      <div id="scoreBox"></div>
+    </div>
   </div>
 </section>
 
@@ -588,40 +631,60 @@
 </section>
 
 <section id="rules">
-  <h2>薪資規則</h2>
-  <div class="sub">費率來自各年度級距 Excel 匯入（費率工作表）。假別、津貼與職等皆為列表，可新增，系統不預設任何項目。</div>
-  <div class="card">
-    <h2>假別扣薪比例</h2>
-    <div class="sub">扣薪 = 時薪 × 扣薪比例 × 時數。病假 0.5 為半薪扣款；事假 1 為全扣；生理假為待確認項目。</div>
-    <div id="ruleLeave"></div>
-    <div class="ecFoot"><button class="act teal" onclick="saveRules()">儲存規則</button></div>
+  <h2>薪資規則與級距</h2>
+  <div class="sub">費率來自各年度級距 Excel 匯入。職等、津貼與假別皆為列表，可新增；系統不預設任何項目。</div>
+  <div class="subnav">
+    <button class="on" data-rpane="rGrade" onclick="showRulePane('rGrade')">① 職等設定</button>
+    <button data-rpane="rAllow" onclick="showRulePane('rAllow')">② 津貼設定</button>
+    <button data-rpane="rLeave" onclick="showRulePane('rLeave')">③ 假別設定</button>
+    <button data-rpane="rBrk" onclick="showRulePane('rBrk')">④ 勞健保級距匯入</button>
   </div>
-  <div class="card">
-    <h2>津貼發放與收回規則</h2>
-    <div class="sub">每一類津貼都可新增多列，每列為一項。※ 僅為提示；過度撥補屬恩惠性給予，不計入平均工資。</div>
-    <div id="ruleTexts"></div>
-    <div class="ecFoot"><button class="act teal" onclick="saveRules()">儲存規則</button></div>
+
+  <div id="rGrade" class="pane on">
+    <div class="card">
+      <h2>職等設定</h2>
+      <div class="sub">表頭為職等／職稱／起薪／年幅上限／天花板／備註。年幅上限即每年增幅；年資本俸 = 起薪 + 年數 × 年幅上限，且不超過天花板。職務、管理津貼的區間表沿用原設定，不在此頁修改。</div>
+      <div id="gradeTable" style="overflow:auto"></div>
+      <div style="margin-top:8px"><button class="linkbtn" onclick="gradeAdd()">＋ 新增職等</button></div>
+      <div id="gradeOrphan"></div>
+      <div class="ecFoot"><button class="act teal" onclick="saveGrades()">儲存職等設定</button></div>
+    </div>
   </div>
-  <div class="card">
-    <h2>各職等補充說明</h2>
-    <div class="sub">各公司的職等、底薪與天花板不同，請自行新增，系統不預設職等。</div>
-    <div id="ruleGrades"></div>
-    <div class="ecFoot"><button class="act teal" onclick="saveRules()">儲存規則</button></div>
+
+  <div id="rAllow" class="pane">
+    <div class="card">
+      <h2>津貼設定</h2>
+      <div class="sub">每一類津貼都可新增多列，每列為一項。※ 僅為提示；過度撥補屬恩惠性給予，不計入平均工資。</div>
+      <div id="ruleTexts"></div>
+      <div class="ecFoot"><button class="act teal" onclick="saveRules()">儲存規則</button></div>
+    </div>
   </div>
-  <div class="card">
-    <h2>勞健保級距匯入</h2>
-    <div class="sub">請先下載範本，填入後上傳 .xlsx。系統會先整批檢查，全部通過才會寫入；有任何錯誤則整批不動。</div>
-    <div class="frow"><div class="fl">民國年度</div><div><input id="bYear" value="115" style="width:80px"> <button class="act ghost" onclick="downloadBrkTemplate()">下載範本</button></div></div>
-    <div class="frow"><div class="fl">上傳檔案</div><div><input type="file" id="bFile" accept=".xlsx" onchange="brkPick()"></div></div>
-    <div id="brkPreview" style="margin-top:10px"></div>
-    <div style="margin-top:10px"><button class="act teal" id="brkConfirm" disabled onclick="brkConfirm()">確認匯入</button></div>
-    <div id="brkStatus" class="sub" style="margin-top:10px"></div>
+
+  <div id="rLeave" class="pane">
+    <div class="card">
+      <h2>假別設定</h2>
+      <div class="sub">扣薪 = 時薪 × 扣薪比例 × 時數。病假 0.5 為半薪扣款；事假 1 為全扣；生理假為待確認項目。其他假別可新增。</div>
+      <div id="ruleLeave"></div>
+      <div class="ecFoot"><button class="act teal" onclick="saveRules()">儲存規則</button></div>
+    </div>
   </div>
-  <div class="card">
-    <h2>年度級距成本</h2>
-    <div class="sub">匯入後可檢視該年度每一級的員工與公司負擔（依該年度費率計算）。</div>
-    <div class="frow"><div class="fl">民國年度</div><div><input id="costYear" value="115" style="width:80px"> <button class="act" onclick="loadCostView()">檢視</button></div></div>
-    <div id="costBox" style="margin-top:10px"></div>
+
+  <div id="rBrk" class="pane">
+    <div class="card">
+      <h2>勞健保級距匯入</h2>
+      <div class="sub">請先下載範本，填入後上傳 .xlsx。系統會先整批檢查，全部通過才會寫入；有任何錯誤則整批不動。</div>
+      <div class="frow"><div class="fl">民國年度</div><div><input id="bYear" value="115" style="width:80px"> <button class="act ghost" onclick="downloadBrkTemplate()">下載範本</button></div></div>
+      <div class="frow"><div class="fl">上傳檔案</div><div><input type="file" id="bFile" accept=".xlsx" onchange="brkPick()"></div></div>
+      <div id="brkPreview" style="margin-top:10px"></div>
+      <div style="margin-top:10px"><button class="act teal" id="brkConfirm" disabled onclick="brkConfirm()">確認匯入</button></div>
+      <div id="brkStatus" class="sub" style="margin-top:10px"></div>
+    </div>
+    <div class="card">
+      <h2>年度級距成本</h2>
+      <div class="sub">匯入後可檢視該年度每一級的員工與公司負擔（依該年度費率計算）。</div>
+      <div class="frow"><div class="fl">民國年度</div><div><input id="costYear" value="115" style="width:80px"> <button class="act" onclick="loadCostView()">檢視</button></div></div>
+      <div id="costBox" style="margin-top:10px"></div>
+    </div>
   </div>
 </section>
 
@@ -635,16 +698,16 @@
   <div class="card" id="pmEditCard" style="display:none">
     <h2 id="pmTitle"></h2>
     <div class="sub" id="pmRule"></div>
-    <div class="frow"><div class="fl">出勤日數（日薪制）</div><div><input type="number" id="pmDays" min="0" max="31" step="1" value="0" style="width:120px"><div class="fh">月薪制不需填寫</div></div></div>
+    <div class="frow" id="pmDaysRow"><div class="fl">出勤日數（日薪制）</div><div><input type="number" id="pmDays" min="0" max="31" step="1" value="0" style="width:120px"><div class="fh">僅日薪制員工填寫；月薪制不顯示，不影響試算</div></div></div>
     <div class="frow"><div class="fl">遲到／早退（分鐘）</div><div><input type="number" id="pmLate" min="0" value="0" style="width:120px"></div></div>
-    <div class="frow"><div class="fl">假別時數</div><div class="pmGrid">
+    <div class="frow"><div class="fl">假別時數</div><div class="grid3">
       <label>生理假<input type="number" id="pmL_physio" min="0" value="0"></label>
       <label>病假<input type="number" id="pmL_sick" min="0" value="0"></label>
       <label>事假<input type="number" id="pmL_personal" min="0" value="0"></label>
       <label>特休<input type="number" id="pmL_annual" min="0" value="0"></label>
     </div></div>
     <div class="frow"><div class="fl">其他假別時數</div><div><div id="pmOtherList"></div><button class="linkbtn" onclick="pmOtherAdd()">＋ 新增假別</button><datalist id="pmOtherNames"></datalist></div></div>
-    <div class="frow"><div class="fl">加班（系統申請，計薪）</div><div class="pmGrid">
+    <div class="frow"><div class="fl">加班（系統申請，計薪）</div><div class="grid3">
       <label>平常日 1–2h<input type="number" id="pmO_w12" min="0" value="0"></label>
       <label>平常日 3–4h<input type="number" id="pmO_w34" min="0" value="0"></label>
       <label>休息日 1–2h<input type="number" id="pmO_r12" min="0" value="0"></label>
@@ -653,7 +716,7 @@
       <label>國定日 1–8h<input type="number" id="pmO_h18" min="0" value="0"></label>
       <label>國定日 9–10h<input type="number" id="pmO_h910" min="0" value="0"></label>
     </div></div>
-    <div class="frow"><div class="fl">加班（參考，不計薪）</div><div class="pmGrid">
+    <div class="frow"><div class="fl">加班（參考，不計薪）</div><div class="grid3">
       <label>平常日 1–2h<input type="number" id="pmR_w12" min="0" value="0"></label>
       <label>平常日 3–4h<input type="number" id="pmR_w34" min="0" value="0"></label>
       <label>休息日 1–2h<input type="number" id="pmR_r12" min="0" value="0"></label>
@@ -862,7 +925,8 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
   if (b.dataset.tab==='home') renderHome();
   if (b.dataset.tab==='settings') renderSettings();
   if (b.dataset.tab==='tpl') renderTpl();
-  if (b.dataset.tab==='rules') loadRules();
+  if (b.dataset.tab==='rules') { showRulePane('rGrade'); loadRules(); }
+  if (b.dataset.tab==='event') showEvPane('evHome');
   if (b.dataset.tab==='comp') loadComp();
   if (b.dataset.tab==='payroll') loadPayroll();
   if (b.dataset.tab==='onb') { CARD = null; renderCard(); showOnbPane('pHome'); }
@@ -1042,14 +1106,18 @@ function openCompDetail(idE){
 let RULE_DATA = null;
 const OTHER_FIELDS = [{ k: 'name', label: '假別名稱', w: 200 }, { k: 'ratio', label: '扣薪比例', type: 'number', step: '0.01', w: 110 }, { k: 'note', label: '說明', w: 300 }];
 const TEXT_FIELDS = [{ k: 'name', label: '津貼名稱', w: 200 }, { k: 'amount', label: '金額', type: 'number', w: 120 }, { k: 'note', label: '說明', w: 300 }];
-const GRADE_FIELDS = [{ k: 'grade', label: '職等', w: 120 }, { k: 'base', label: '底薪', type: 'number', w: 120 }, { k: 'cap', label: '天花板', type: 'number', w: 120 }, { k: 'note', label: '說明', w: 300 }];
-const FIELD_MAP = { 'leave.otherItems': OTHER_FIELDS, 'text.job': TEXT_FIELDS, 'text.mgmt': TEXT_FIELDS, 'text.project': TEXT_FIELDS, 'text.transition': TEXT_FIELDS, 'text.special': TEXT_FIELDS, 'grades': GRADE_FIELDS };
+const FIELD_MAP = { 'leave.otherItems': OTHER_FIELDS, 'text.job': TEXT_FIELDS, 'text.mgmt': TEXT_FIELDS, 'text.project': TEXT_FIELDS, 'text.transition': TEXT_FIELDS, 'text.special': TEXT_FIELDS };
 const TEXT_TITLES = [['job', '職務津貼'], ['mgmt', '管理津貼'], ['project', '專案津貼'], ['transition', '過度撥補（※恩惠性給予）'], ['special', '特殊津貼']];
 const canEditRules = () => !!(D.can && D.can.pay_rule_edit);
 function getPath(p){ return p.split('.').reduce((o, k) => o[k], RULE_DATA); }
 function loadRules(){
   if (!isHR()) return;
-  srv('payRulesGet', {}).then(r => { RULE_DATA = r; renderRules(); loadBrkStatus(); }).catch(e => alert(e.message));
+  srv('payRulesGet', {}).then(r => { RULE_DATA = r; renderRules(); renderGrades(); loadBrkStatus(); }).catch(e => alert(e.message));
+}
+function showRulePane(p){
+  document.querySelectorAll('#rules .pane').forEach(x => x.classList.toggle('on', x.id === p));
+  document.querySelectorAll('#rules .subnav button').forEach(b => b.classList.toggle('on', b.dataset.rpane === p));
+  window.scrollTo({ top: 0 });
 }
 function editList(path){
   const fields = FIELD_MAP[path];
@@ -1075,10 +1143,72 @@ function renderRules(){
   const L = RULE_DATA.leave;
   const fixed = [['sick', '病假扣薪比例'], ['physio', '生理假扣薪比例（待確認）'], ['personal', '事假扣薪比例'], ['annual', '特休扣薪比例']];
   document.getElementById('ruleLeave').innerHTML =
-    '<table><tbody>' + fixed.map(([k, lab]) => `<tr><td>${lab}</td><td><input type="number" step="0.01" min="0" max="1" value="${L[k]}"${dis} oninput="RULE_DATA.leave.${k}=Number(this.value)||0" style="width:120px"></td></tr>`).join('') + '</tbody></table>' +
-    '<h3 style="margin-top:12px">其他假別扣薪比例</h3>' + editList('leave.otherItems');
+    '<div class="grid3">' + fixed.map(([k, lab]) => `<label>${lab}<input type="number" step="0.01" min="0" max="1" value="${L[k]}"${dis} oninput="RULE_DATA.leave.${k}=Number(this.value)||0"></label>`).join('') + '</div>' +
+    '<h3 style="margin-top:16px">其他假別扣薪比例</h3>' + editList('leave.otherItems');
   document.getElementById('ruleTexts').innerHTML = TEXT_TITLES.map(([k, lab]) => `<h3 style="margin-top:12px">${lab}</h3>` + editList('text.' + k)).join('');
-  document.getElementById('ruleGrades').innerHTML = editList('grades');
+}
+
+// ---------- 職等設定：職等／職稱／起薪／年幅上限／天花板／備註 ----------
+// 起薪、年幅上限、天花板、職稱存於「薪資參數（職等）」模板；備註存於薪資規則的職等補充說明（僅供提示，不影響試算）
+// 職務、管理津貼的區間表（mgmt、field、office）不在此頁顯示，儲存時原樣保留
+let SAL = [];
+function renderGrades(){
+  if (!RULE_DATA) return;
+  const src = (D.tplEdit && D.tplEdit.salary && D.tplEdit.salary.TC && D.tplEdit.salary.TC.grades) || [];
+  const notes = {};
+  (RULE_DATA.grades || []).forEach(x => { notes[x.grade] = x.note || ''; });
+  SAL = src.map(x => Object.assign({}, x, { note: notes[x.g] || '' }));
+  renderGradeTable();
+}
+function renderGradeTable(){
+  const dis = canEditRules() ? '' : ' disabled';
+  const opts = (D.opts && D.opts.grade) || [];
+  const rows = SAL.map((x, i) => `<tr><td><select onchange="gradeSet(${i},'g',this.value)"${dis} style="width:110px"><option value="">選擇</option>${opts.map(o => `<option value="${esc(o)}"${o === x.g ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></td>
+    <td><input value="${esc(x.title)}" oninput="gradeSet(${i},'title',this.value)"${dis} style="width:140px"></td>
+    <td><input type="number" min="0" step="1" value="${esc(x.start)}" oninput="gradeSet(${i},'start',this.value)"${dis} style="width:120px"></td>
+    <td><input type="number" min="0" step="1" value="${esc(x.step)}" oninput="gradeSet(${i},'step',this.value)"${dis} style="width:120px"></td>
+    <td><input type="number" min="0" step="1" value="${esc(x.cap)}" oninput="gradeSet(${i},'cap',this.value)"${dis} style="width:120px"></td>
+    <td><input value="${esc(x.note)}" oninput="gradeSet(${i},'note',this.value)"${dis} style="width:240px"></td>
+    <td><button class="x" title="刪除" onclick="gradeDel(${i})"${dis}>×</button></td></tr>`).join('');
+  document.getElementById('gradeTable').innerHTML =
+    `<table><thead><tr><th>職等</th><th>職稱</th><th>起薪（元）</th><th>年幅上限（元／年）</th><th>天花板（元）</th><th>備註</th><th style="width:50px"></th></tr></thead><tbody>${rows}</tbody></table>` +
+    (SAL.length ? '' : '<div class="sub">尚未新增職等</div>');
+  // 未對應到職等的舊備註：保留，不顯示於試算，避免誤刪
+  const codes = new Set(SAL.map(x => x.g));
+  const orphan = (RULE_DATA.grades || []).filter(x => !codes.has(x.grade));
+  document.getElementById('gradeOrphan').innerHTML = orphan.length
+    ? `<h3 style="margin-top:16px">未對應職等的備註（保留，不影響試算）</h3><table><thead><tr><th>職等</th><th>備註</th></tr></thead><tbody>${orphan.map(x => `<tr><td>${esc(x.grade)}</td><td>${esc(x.note)}</td></tr>`).join('')}</tbody></table>`
+    : '';
+}
+function gradeSet(i, k, v){
+  const num = k === 'start' || k === 'step' || k === 'cap';
+  SAL[i][k] = num ? (Number(v) || 0) : v;
+}
+function gradeAdd(){
+  SAL.push({ g: '', title: '', start: 0, step: 0, cap: 0, mgmt: 0, field: null, office: null, note: '' });
+  renderGradeTable();
+}
+function gradeDel(i){
+  if (!confirm('刪除此職等？已指定此職等的員工，薪資試算會找不到參數。')) return;
+  SAL.splice(i, 1);
+  renderGradeTable();
+}
+function saveGrades(){
+  if (!canEditRules()) { alert('沒有修改薪資規則的權限'); return; }
+  if (SAL.some(x => !x.g)) { alert('請選擇每一列的職等'); return; }
+  const codes = SAL.map(x => x.g);
+  if (new Set(codes).size !== codes.length) { alert('職等重複，請修正'); return; }
+  const bad = SAL.find(x => x.cap < x.start);
+  if (bad) { alert('「' + bad.g + '」的天花板不可低於起薪'); return; }
+  const payload = { TC: { grades: SAL.map(x => ({ g: x.g, title: x.title, start: x.start, step: x.step, cap: x.cap, mgmt: x.mgmt, field: x.field, office: x.office })) } };
+  ensureSecond(async () => {
+    const ok = await act('tplSave', { module: 'salary', json: JSON.stringify(payload) });
+    if (ok === undefined) return;
+    const keep = (RULE_DATA.grades || []).filter(r => !codes.includes(r.grade));
+    RULE_DATA.grades = SAL.map(x => ({ grade: x.g, base: x.start, cap: x.cap, note: x.note || '' })).concat(keep);
+    const ok2 = await act('payRuleSave', { json: JSON.stringify(RULE_DATA) });
+    if (ok2 !== undefined) loadRules();
+  });
 }
 function saveRules(){
   if (!canEditRules()) { alert('沒有修改薪資規則的權限'); return; }
@@ -1353,7 +1483,10 @@ function renderPayList(){
 function setNum(id, v){ document.getElementById(id).value = v == null ? 0 : v; }
 function pmSelect(idE){
   PM.empNo = dj(idE);
-  srv('payMonGet', { period: PM.period, empNo: PM.empNo }).then(r => {
+  Promise.all([srv('payMonGet', { period: PM.period, empNo: PM.empNo }), srv('paySetGet', { empNo: PM.empNo })]).then(([r, set]) => {
+    // 出勤日數只有日薪制會用到（本薪 = 日薪 × 出勤日數），月薪制隱藏此列
+    PM.payType = (set && set.type) || '月薪';
+    document.getElementById('pmDaysRow').style.display = PM.payType === '日薪' ? '' : 'none';
     const x = (r && r.input) || {};
     PM.status = r ? r.status : '未輸入';
     document.getElementById('pmTitle').textContent = PM.period + '　' + PM.empNo + '　' + nameOf(PM.empNo) + '（' + PM.status + '）';
@@ -1390,7 +1523,7 @@ function pmRowAdd(kind){
 }
 function collectPm(){
   const n = id => Number(document.getElementById(id).value) || 0;
-  const obj = { days: n('pmDays'), lateMin: n('pmLate'), special: n('pmSpecial'), incomeTax: n('pmTax'), welfare: n('pmWelfare'),
+  const obj = { days: PM.payType === '日薪' ? n('pmDays') : 0, lateMin: n('pmLate'), special: n('pmSpecial'), incomeTax: n('pmTax'), welfare: n('pmWelfare'),
     leave: { physio: n('pmL_physio'), sick: n('pmL_sick'), personal: n('pmL_personal'), annual: n('pmL_annual') },
     leaveOther: PM.leaveOther.filter(x => x.name && Number(x.hours) > 0),
     otSys: {}, otRef: {},
@@ -1601,24 +1734,90 @@ function loadScore(){
   }).catch(e => alert(e.message));
 }
 function decideEvent(idE, a){ act('eventDecide', { id: dj(idE), act: a }); }
+// ---------- C 在職事件：主頁（提報＋待審核／歸檔）與事件列表（篩選、快速查詢） ----------
+const EV_REVIEW = ['待核定', '申訴中'], EV_ARCHIVE = ['已核定', '已撤銷'];
+let EV_QUEUE = 'review';
+function showEvPane(p){
+  document.querySelectorAll('#event .pane').forEach(x => x.classList.toggle('on', x.id === p));
+  document.querySelectorAll('#event > .subnav button').forEach(b => b.classList.toggle('on', b.dataset.epane === p));
+  if (p === 'evList') renderEvList();
+  window.scrollTo({ top: 0 });
+}
+function showEvQueue(q){
+  EV_QUEUE = q;
+  document.querySelectorAll('#event [data-evq]').forEach(b => b.classList.toggle('on', b.dataset.evq === q));
+  renderEvQueue();
+}
+// 核定／轉申訴／撤銷按鈕：與列表共用，狀態規則同後端 eventDecide
+function evDecideBtns(e, emp){
+  const st = e['狀態'];
+  if (emp || D.role !== '發起人' || !(st === '待核定' || st === '申訴中')) return '';
+  return `<button class="act" onclick="decideEvent('${ja(e.id)}','approve')">核定</button>
+    ${st === '待核定' ? `<button class="act ghost" onclick="decideEvent('${ja(e.id)}','appeal')">轉申訴</button>` : ''}
+    <button class="act ghost" onclick="decideEvent('${ja(e.id)}','revoke')">撤銷</button>`;
+}
+function evPts(e, emp){ const p = e['點數']; return emp || p === null ? '（隱藏）' : (p > 0 ? '+' : '') + p; }
+function evPill(st){ const cls = st === '已核定' ? 'ok' : (st === '待核定' ? 'warn' : (st === '申訴中' ? 'anom' : 'bad')); return `<span class="pill ${cls}">${esc(st)}</span>`; }
+function renderEvQueue(){
+  const el = document.getElementById('evQueue');
+  if (!D.events) { el.innerHTML = '<div class="sub">此角色無在職事件權限</div>'; return; }
+  const rev = D.events.filter(e => EV_REVIEW.includes(e['狀態']));
+  const arc = D.events.filter(e => EV_ARCHIVE.includes(e['狀態']));
+  document.getElementById('evCntReview').textContent = rev.length;
+  document.getElementById('evCntArchive').textContent = arc.length;
+  const list = EV_QUEUE === 'review' ? rev : arc;
+  const emp = document.getElementById('empView') && document.getElementById('empView').checked;
+  const showBtn = EV_QUEUE === 'review' && D.role === '發起人' && !emp;
+  el.innerHTML = list.length
+    ? `<table><thead><tr><th>員工</th><th>事件日期</th><th>類型</th><th>狀態</th><th>點數</th>${showBtn ? '<th>操作</th>' : ''}</tr></thead><tbody>` +
+      list.map(e => `<tr><td>${esc(e['員工編號'])}　${esc(nameOf(e['員工編號']))}<div class="sub" style="margin:2px 0 0">${esc(e['事實'])}</div></td>
+        <td>${esc(e['事件日期'] || '—')}</td><td>${esc(e['類型'])}</td><td>${evPill(e['狀態'])}</td><td>${evPts(e, emp)}</td>
+        ${showBtn ? `<td>${evDecideBtns(e, emp)}</td>` : ''}</tr>`).join('') + '</tbody></table>'
+    : `<div class="emptyBox">${EV_QUEUE === 'review' ? '目前沒有待審核的事件' : '尚無歸檔事件'}</div>`;
+}
+function evFilterReset(){
+  ['evQ', 'evFromF', 'evToF'].forEach(id => { document.getElementById(id).value = ''; });
+  ['evDeptF', 'evStF'].forEach(id => { document.getElementById(id).value = ''; });
+  renderEvList();
+}
+// 部門下拉：依目前事件資料中的部門產生，保留原本選取值
+function renderEvFilterOpts(){
+  const sel = document.getElementById('evDeptF');
+  const cur = sel.value;
+  const depts = [...new Set((D.events || []).map(e => e['部門']).filter(Boolean))].sort();
+  sel.innerHTML = '<option value="">全部部門</option>' + depts.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
+  sel.value = depts.includes(cur) ? cur : '';
+}
+function renderEvList(){
+  renderEvFilterOpts();
+  const el = document.getElementById('evBody');
+  if (!D.events) { el.innerHTML = '<tr><td colspan="8" class="sub">此角色無在職事件權限</td></tr>'; document.getElementById('evStat').textContent = ''; return; }
+  const q = document.getElementById('evQ').value.trim().toLowerCase();
+  const dept = document.getElementById('evDeptF').value;
+  const st = document.getElementById('evStF').value;
+  const from = document.getElementById('evFromF').value, to = document.getElementById('evToF').value;
+  const rows = D.events.filter(e => {
+    const no = String(e['員工編號'] || '');
+    if (q && !no.toLowerCase().includes(q) && !String(nameOf(no)).toLowerCase().includes(q)) return false;
+    if (dept && (e['部門'] || '') !== dept) return false;
+    if (st && e['狀態'] !== st) return false;
+    const d = e['事件日期'] || '';
+    if (from && d < from) return false;
+    if (to && d > to) return false;
+    return true;
+  });
+  const review = rows.filter(e => EV_REVIEW.includes(e['狀態'])).length;
+  const approved = rows.filter(e => e['狀態'] === '已核定').length;
+  document.getElementById('evStat').textContent = `符合條件 ${rows.length} 筆｜待審核 ${review}｜已核定 ${approved}`;
+  const emp = document.getElementById('empView').checked;
+  el.innerHTML = rows.map(e => `<tr><td>${esc(e['員工編號'])}　${esc(nameOf(e['員工編號']))}</td><td>${esc(e['部門'] || '—')}</td><td>${esc(e['事件日期'] || '—')}</td><td>${esc(e['類型'])}</td><td>${esc(e['事實'])}</td>
+      <td>${evPill(e['狀態'])}</td><td>${evPts(e, emp)}</td><td>${emp ? '' : evDecideBtns(e, emp)}</td></tr>`).join('')
+    || '<tr><td colspan="8" class="sub">沒有符合條件的事件</td></tr>';
+}
 function renderEvents(){
   renderEventForm();
-  const el = document.getElementById('evBody');
-  if (!D.events) { el.innerHTML = '<tr><td colspan="7" class="sub">此角色無在職事件權限</td></tr>'; return; }
-  const emp = document.getElementById('empView').checked;
-  const canDecide = D.role === '發起人';
-  el.innerHTML = D.events.map(e => {
-    const st = e['狀態'];
-    const cls = st === '已核定' ? 'ok' : (st === '待核定' ? 'warn' : 'bad');
-    const btns = (!emp && canDecide && (st === '待核定' || st === '申訴中')) ?
-      `<button class="act" onclick="decideEvent('${ja(e.id)}','approve')">核定</button>
-       ${st === '待核定' ? `<button class="act ghost" onclick="decideEvent('${ja(e.id)}','appeal')">轉申訴</button>` : ''}
-       <button class="act ghost" onclick="decideEvent('${ja(e.id)}','revoke')">撤銷</button>` : '';
-    const pts = e['點數'];
-    return `<tr><td>${esc(e['員工編號'])}　${esc(nameOf(e['員工編號']))}</td><td>${esc(e['事件日期'] || '—')}</td><td>${esc(e['類型'])}</td><td>${esc(e['事實'])}</td>
-      <td><span class="pill ${cls}">${esc(st)}</span></td>
-      <td>${emp || pts === null ? '（隱藏）' : (pts > 0 ? '+' : '') + pts}</td><td>${btns}</td></tr>`;
-  }).join('') || '<tr><td colspan="7" class="sub">尚無事件</td></tr>';
+  renderEvQueue();
+  renderEvList();
 }
 
 // ---------- D 離職 ----------
