@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>薪資單回簽</title>
+<style>
+  body { font-family: "Microsoft JhengHei","PingFang TC",sans-serif; color:#1E3150; background:#F4F7FB; margin:0; padding:16px; }
+  .box { max-width:640px; margin:0 auto; background:#fff; border:1px solid #DDE5F0; border-radius:14px; padding:20px; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  .sub { color:#6B7A90; font-size:13px; }
+  table { width:100%; border-collapse:collapse; margin-top:12px; font-size:14px; }
+  td { padding:6px 4px; border-bottom:1px solid #EEF2F7; }
+  td.r { text-align:right; white-space:nowrap; }
+  tr.tot td { font-weight:700; border-top:2px solid #1E3150; }
+  .sec { margin-top:14px; font-weight:700; font-size:14px; }
+  canvas { width:100%; height:180px; border:1px dashed #A9B8CE; border-radius:10px; background:#FBFCFE; touch-action:none; margin-top:8px; }
+  .btns { margin-top:12px; display:flex; gap:8px; flex-wrap:wrap; }
+  button { border:0; border-radius:10px; padding:10px 16px; font-size:14px; cursor:pointer; background:#1E3150; color:#fff; }
+  button.ghost { background:#EEF4FF; color:#1E3150; }
+  button:disabled { opacity:.5; cursor:default; }
+  .msg { margin-top:10px; font-size:14px; }
+  .ok { color:#1B7F6B; } .bad { color:#B42318; }
+  .note { font-size:12px; color:#6B7A90; margin-top:10px; line-height:1.6; }
+</style>
+</head>
+<body>
+<div class="box" id="app"><div class="sub">載入中…</div></div>
+<script>
+const API_URL = 'https://script.google.com/macros/s/AKfycbwU5t28_z_stUQODF_a5HOcNFZhyqq8FP6DQP8Z-YDtjcoN-XBIx2tM8A2SGeXAGa_yyA/exec';
+const TOKEN = new URLSearchParams(location.search).get('t') || '';
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const m = n => Number(n || 0).toLocaleString();
+async function srv(action, args) {
+  const res = await fetch(API_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({ action, args }) });
+  const data = await res.json();
+  if (data.ok) return data.result;
+  throw new Error(data.error || '發生錯誤');
+}
+function show(html){ document.getElementById('app').innerHTML = html; }
+function fail(msg){ show('<h1>無法開啟薪資單</h1><div class="msg bad">' + esc(msg) + '</div><div class="note">如需協助請洽人事。</div>'); }
+
+function render(d) {
+  const c = d.calc;
+  const row = (k, v, cls) => `<tr class="${cls || ''}"><td>${k}</td><td class="r">${v}</td></tr>`;
+  const add = (c.add || []).map(x => row('其他加項：' + esc(x.name), m(x.amount))).join('');
+  const ded = (c.deduct || []).map(x => row('其他減項：' + esc(x.name), '−' + m(x.amount))).join('');
+  show(`
+    <h1>${esc(c.company)}　${esc(d.period.slice(0,4) - 1911)} 年 ${Number(d.period.slice(5,7))} 月薪資單</h1>
+    <div class="sub">${esc(c.empNo)}　${esc(c.name)}　${esc(c.dept)}　${esc(c.title)}</div>
+    <div class="sec">應領</div>
+    <table>
+      ${row('本薪' + (c.payType === '日薪' ? '（日薪 × 出勤）' : ''), m(c.base))}
+      ${row('職務津貼', m(c.job))}${row('管理津貼', m(c.mgmt))}
+      ${row('專案津貼', m(c.project))}${row('過度撥補', m(c.transition))}${row('特殊津貼', m(c.special))}
+      ${row('加班費（系統申請）', m(c.otPay))}
+      ${add}
+    </table>
+    <div class="sec">應扣</div>
+    <table>
+      ${row('遲到早退扣款', '−' + m(c.late))}${row('請假扣薪', '−' + m(c.leaveDed))}
+      ${row('勞保自付額', '−' + m(c.labor.emp))}${row('健保自付額', '−' + m(c.health.self))}
+      ${row('健保眷屬自付額（' + c.health.dep + ' 眷）', '−' + m(c.health.depAmt))}
+      ${row('勞退金自提（' + c.pension.vol + '%）', '−' + m(c.pension.self))}
+      ${row('代扣所得稅', '−' + m(c.incomeTax))}${row('福利金', '−' + m(c.welfare))}
+      ${ded}
+    </table>
+    <table><tr class="tot"><td>實發金額</td><td class="r">${m(c.net)}</td></tr></table>
+    <div class="note">銀行帳號：${esc(c.bankAcct || '—')}。金額依公司薪資管理辦法與勞健保規定計算。</div>
+    <div class="sec">員工回簽</div>
+    <div class="sub" id="signState">${d.signed ? '已於 ' + esc(d.signedAt) + ' 回簽。' : '請在下方框內簽名確認薪資單內容無誤。'}</div>
+    ${d.signed ? '' : `<canvas id="pad"></canvas>
+      <div class="btns"><button class="ghost" onclick="clearPad()">清除</button><button id="sendBtn" onclick="sendSign()">送出回簽</button></div>
+      <div class="msg" id="msg"></div>`}
+  `);
+  if (!d.signed) initPad();
+}
+
+let drawing = false, dirty = false, ctx = null;
+function initPad(){
+  const cv = document.getElementById('pad');
+  const r = cv.getBoundingClientRect();
+  cv.width = Math.round(r.width * 2); cv.height = Math.round(r.height * 2);
+  ctx = cv.getContext('2d'); ctx.scale(2, 2);
+  ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.strokeStyle = '#1E3150';
+  const pos = e => { const b = cv.getBoundingClientRect(), p = e.touches ? e.touches[0] : e; return { x: p.clientX - b.left, y: p.clientY - b.top }; };
+  const start = e => { e.preventDefault(); drawing = true; const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); };
+  const move = e => { if (!drawing) return; e.preventDefault(); const p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); dirty = true; };
+  const end = () => { drawing = false; };
+  cv.addEventListener('mousedown', start); cv.addEventListener('mousemove', move); window.addEventListener('mouseup', end);
+  cv.addEventListener('touchstart', start, { passive:false }); cv.addEventListener('touchmove', move, { passive:false }); cv.addEventListener('touchend', end);
+}
+function clearPad(){ const cv = document.getElementById('pad'); ctx.clearRect(0, 0, cv.width, cv.height); dirty = false; }
+function sendSign(){
+  if (!dirty) { document.getElementById('msg').innerHTML = '<span class="bad">請先簽名</span>'; return; }
+  const btn = document.getElementById('sendBtn'); btn.disabled = true;
+  const png = document.getElementById('pad').toDataURL('image/png');
+  srv('slipSign', { token: TOKEN, png }).then(() => {
+    document.getElementById('signState').textContent = '已完成回簽，謝謝。';
+    document.querySelector('.btns').remove(); document.getElementById('pad').remove();
+    document.getElementById('msg').innerHTML = '<span class="ok">回簽已送出。</span>';
+  }).catch(e => { btn.disabled = false; document.getElementById('msg').innerHTML = '<span class="bad">' + esc(e.message) + '</span>'; });
+}
+
+if (!TOKEN) fail('連結不完整，請使用人事寄給您的完整連結。');
+else srv('slipGet', { token: TOKEN }).then(render).catch(e => fail(e.message));
+</script>
+</body>
+</html>

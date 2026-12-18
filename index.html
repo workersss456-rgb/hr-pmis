@@ -315,6 +315,7 @@
     <button data-tab="off" data-ico="logout">離職交接</button>
     <div class="navGroup">薪資與紀錄</div>
     <button data-tab="comp" data-ico="dollar">薪酬管理</button>
+    <button data-tab="payroll" id="navPayroll" data-ico="calendar" style="display:none">薪資月作業</button>
     <button data-tab="audit" data-ico="file">操作紀錄</button>
     <div class="navGroup">即將推出</div>
     <span class="navSoon" data-ico="building">部門組織</span>
@@ -466,7 +467,7 @@
 
 <!-- ============ B 薪資 ============ -->
 <section id="comp">
-  <div class="card" id="compGate">
+  <div class="card" id="compGate" style="display:none">
     <h2>薪資區鎖定</h2>
     <div class="sub">薪資資料需輸入二次密碼，後端以雜湊值驗證，解鎖 15 分鐘。</div>
     <input type="password" id="pw" placeholder="二次密碼"> <button class="act" onclick="unlockComp()">解鎖</button>
@@ -474,19 +475,10 @@
   </div>
   <div id="compPanel" style="display:none">
     <div class="card">
-      <h2>薪資試算</h2>
-      <div class="sub">職等、工作類別、技術等級、管理職由資料卡帶入，不需重複輸入。試算不改動資料；存為草案後才進入簽回流程。</div>
-      <div class="frow"><div class="fl">員工</div><div><select id="sEmp"></select></div></div>
-      <div class="frow"><div class="fl">年資起算日</div><div><input type="date" id="sStart"><div class="fh">留空則以資料卡的到職日起算</div></div></div>
-      <div class="frow"><div class="fl">過渡撥補（元）</div><div><input type="number" id="sTrans" min="0" step="1" value="0"></div></div>
-      <div class="frow"><div class="fl">專案津貼</div><div><div id="sProjList"></div><button class="linkbtn" onclick="addProj()">＋ 新增專案津貼</button></div></div>
-      <div style="margin-top:12px"><button class="act ghost" onclick="calcSalary()">試算</button> <button class="act" onclick="draftSalary()">存為草案</button></div>
-      <div id="sPreview" style="margin-top:14px"></div>
-    </div>
-    <div class="card">
-      <h2>薪資草案與簽回</h2>
-      <div class="sub">草案簽回後成為現行有效；同一員工只保留一筆現行版本，舊版本標為已取代。</div>
-      <div id="sList"></div>
+      <h2>薪酬管理</h2>
+      <div class="sub">全員薪資版本（現行有效）。點選員工可看津貼細項與發放收回規則。本頁只讀，調整請到「薪資規則」或簽回新版本。</div>
+      <div class="frow"><div class="fl">搜尋</div><div><input id="cSearch" placeholder="員工編號、姓名、部門" oninput="renderCompList()" style="width:260px"></div></div>
+      <div id="compTable" style="overflow:auto"></div>
     </div>
   </div>
 </section>
@@ -583,10 +575,98 @@
 
 <section id="rules">
   <h2>薪資規則</h2>
-  <div class="sub">薪資結構參數（來源：太綺水電薪資結構參數表 v3.0）。修改後立即作為薪資試算與查詢的依據。</div>
-  <div class="subnav" id="ruleCo"></div>
-  <div class="card"><div id="ruleBody"></div>
-    <div class="ecFoot"><button class="act teal" onclick="saveRules()">儲存薪資參數</button><button class="act ghost" onclick="resetRules()">恢復預設</button></div></div>
+  <div class="sub">公司薪資管理辦法規則。費率、扣薪比例與津貼文字可由人事調整；勞健保級距依年度匯入。</div>
+  <div class="card">
+    <h2>費率與扣薪比例</h2>
+    <div class="sub">費率以小數填寫（例 0.125 = 12.5%）。扣薪比例乘以時薪：病假 0.5 = 半薪扣款、事假 1 = 全扣。</div>
+    <div id="ruleRates"></div>
+    <div class="ecFoot"><button class="act teal" onclick="saveRules()">儲存規則</button></div>
+  </div>
+  <div class="card">
+    <h2>津貼發放與收回規則</h2>
+    <div class="sub">內容由人工輸入，每項可能不同。※ 僅為提示；「過度撥補」屬恩惠性給予，不計入平均工資。</div>
+    <div id="ruleTexts"></div>
+    <div class="ecFoot"><button class="act teal" onclick="saveRules()">儲存規則</button></div>
+  </div>
+  <div class="card">
+    <h2>勞健保級距匯入</h2>
+    <div class="sub">每行一級。勞保、職災、勞退：「級,投保金額」。健保：「級,投保金額,本人,+1眷,+2眷,+3眷,投保單位,政府補助」。匯入會取代同年度同表的舊資料，並檢查金額遞增。</div>
+    <div class="frow"><div class="fl">民國年</div><div><input id="bYear" value="115" style="width:80px"></div></div>
+    <div class="frow"><div class="fl">表別</div><div><select id="bTable" onchange="brkTemplate()"><option>勞保</option><option>健保</option><option>勞退</option><option>職災</option></select></div></div>
+    <div class="frow"><div class="fl">級距資料</div><div><textarea id="bRows" rows="8" style="width:100%" placeholder="29500,29500"></textarea></div></div>
+    <div style="margin-top:8px"><button class="act" onclick="brkImport()">匯入</button></div>
+    <div id="brkStatus" class="sub" style="margin-top:10px"></div>
+  </div>
+</section>
+
+<section id="payroll">
+  <h2>薪資月作業</h2>
+  <div class="sub">每月輸入出勤、假別、加班、加減項後試算，定稿後才能寄送薪資單。定稿後不可修改，需先撤回定稿。</div>
+  <div class="card">
+    <div class="frow"><div class="fl">薪資月份</div><div><input type="month" id="pmPeriod" onchange="loadPayMonth()"></div></div>
+    <div id="pmList" style="overflow:auto"></div>
+  </div>
+  <div class="card" id="pmEditCard" style="display:none">
+    <h2 id="pmTitle"></h2>
+    <div class="sub" id="pmRule"></div>
+    <div class="frow"><div class="fl">出勤日數（日薪制）</div><div><input type="number" id="pmDays" min="0" max="31" step="1" value="0" style="width:120px"><div class="fh">月薪制不需填寫</div></div></div>
+    <div class="frow"><div class="fl">遲到／早退（分鐘）</div><div><input type="number" id="pmLate" min="0" value="0" style="width:120px"></div></div>
+    <div class="frow"><div class="fl">假別時數</div><div class="pmGrid">
+      <label>生理假<input type="number" id="pmL_physio" min="0" value="0"></label>
+      <label>病假<input type="number" id="pmL_sick" min="0" value="0"></label>
+      <label>事假<input type="number" id="pmL_personal" min="0" value="0"></label>
+      <label>特休<input type="number" id="pmL_annual" min="0" value="0"></label>
+      <label>其他假別<input type="number" id="pmL_other" min="0" value="0"></label>
+    </div></div>
+    <div class="frow"><div class="fl">加班（系統申請，計薪）</div><div class="pmGrid">
+      <label>平常日 1–2h<input type="number" id="pmO_w12" min="0" value="0"></label>
+      <label>平常日 3–4h<input type="number" id="pmO_w34" min="0" value="0"></label>
+      <label>休息日 1–2h<input type="number" id="pmO_r12" min="0" value="0"></label>
+      <label>休息日 3–8h<input type="number" id="pmO_r38" min="0" value="0"></label>
+      <label>休息日 9–12h<input type="number" id="pmO_r912" min="0" value="0"></label>
+      <label>國定日 1–8h<input type="number" id="pmO_h18" min="0" value="0"></label>
+      <label>國定日 9–10h<input type="number" id="pmO_h910" min="0" value="0"></label>
+    </div></div>
+    <div class="frow"><div class="fl">加班（參考，不計薪）</div><div class="pmGrid">
+      <label>平常日 1–2h<input type="number" id="pmR_w12" min="0" value="0"></label>
+      <label>平常日 3–4h<input type="number" id="pmR_w34" min="0" value="0"></label>
+      <label>休息日 1–2h<input type="number" id="pmR_r12" min="0" value="0"></label>
+      <label>休息日 3–8h<input type="number" id="pmR_r38" min="0" value="0"></label>
+      <label>休息日 9–12h<input type="number" id="pmR_r912" min="0" value="0"></label>
+      <label>國定日 1–8h<input type="number" id="pmR_h18" min="0" value="0"></label>
+      <label>國定日 9–10h<input type="number" id="pmR_h910" min="0" value="0"></label>
+    </div></div>
+    <div class="frow"><div class="fl">特殊津貼（元）</div><div><input type="number" id="pmSpecial" min="0" value="0" style="width:160px"></div></div>
+    <div class="frow"><div class="fl">其他加項</div><div><div id="pmAddList"></div><button class="linkbtn" onclick="pmRowAdd('add')">＋ 新增加項</button></div></div>
+    <div class="frow"><div class="fl">其他減項</div><div><div id="pmDedList"></div><button class="linkbtn" onclick="pmRowAdd('deduct')">＋ 新增減項</button></div></div>
+    <div class="frow"><div class="fl">代扣所得稅（元）</div><div><input type="number" id="pmTax" min="0" value="0" style="width:160px"></div></div>
+    <div class="frow"><div class="fl">福利金（元）</div><div><input type="number" id="pmWelfare" min="0" value="0" style="width:160px"></div></div>
+    <div style="margin-top:12px" class="ecActs">
+      <button class="act ghost" onclick="pmPreview()">試算預覽</button>
+      <button class="act" onclick="pmSave()">儲存草案</button>
+      <button class="act teal" onclick="pmFinal()">定稿</button>
+      <button class="act ghost" onclick="pmReopen()">撤回定稿</button>
+    </div>
+    <div id="pmPreview" style="margin-top:14px"></div>
+  </div>
+  <div class="card">
+    <h2>員工薪資設定</h2>
+    <div class="sub">薪資種類、眷口數、勞退自提率，以及申報的勞保、健保投保薪資（以申報值為準）。</div>
+    <div class="frow"><div class="fl">員工</div><div><select id="setEmp" onchange="loadEmpSet()"></select></div></div>
+    <div class="frow"><div class="fl">薪資種類</div><div><select id="setType"><option value="月薪">月薪</option><option value="日薪">日薪</option></select></div></div>
+    <div class="frow"><div class="fl">日薪（元）</div><div><input type="number" id="setDaily" min="0" value="0" style="width:160px"></div></div>
+    <div class="frow"><div class="fl">眷口數</div><div><select id="setDep"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></div></div>
+    <div class="frow"><div class="fl">勞退自提率（%）</div><div><input type="number" id="setVol" min="0" max="6" step="1" value="0" style="width:120px"></div></div>
+    <div class="frow"><div class="fl">勞保投保薪資</div><div><input type="number" id="setInsL" min="0" step="1" value="0" style="width:160px"></div></div>
+    <div class="frow"><div class="fl">健保投保薪資</div><div><input type="number" id="setInsH" min="0" step="1" value="0" style="width:160px"></div></div>
+    <div class="ecFoot"><button class="act teal" onclick="saveEmpSet()">儲存設定</button></div>
+  </div>
+  <div class="card">
+    <h2>薪資單寄送</h2>
+    <div class="sub">只寄出已定稿的員工，信件內含回簽連結（14 天有效）。</div>
+    <div class="ecActs"><button class="act" onclick="mailPayslips()">寄送本月已定稿薪資單</button></div>
+    <div id="slipStatus" style="margin-top:12px"></div>
+  </div>
 </section>
 
 <section id="settings">
@@ -726,7 +806,7 @@ function renderAll() {
   document.getElementById('navSettings').style.display = D.role === '發起人' ? '' : 'none';
   document.querySelector('nav button[data-tab="audit"]').style.display = D.audit ? '' : 'none';
   IMP_FIELDS = importable();
-  renderHome(); renderOnb(); renderComp(); renderEvents(); renderOff(); renderAudit(); renderSettings();
+  renderHome(); renderOnb(); renderEvents(); renderOff(); renderAudit(); renderSettings();
   renderRegister();
   document.getElementById('impCard').style.display = ['人事','專案經理','發起人'].includes(D.role) ? '' : 'none';
   renderPending();
@@ -736,7 +816,7 @@ function renderAll() {
   document.querySelector('nav button[data-tab="tpl"]').style.display = isHR() ? '' : 'none';
   renderTpl();
   document.querySelector('nav button[data-tab="rules"]').style.display = isHR() ? '' : 'none';
-  renderRules();
+  document.getElementById('navPayroll').style.display = isHR() ? '' : 'none';
 }
 
 // ---------- 分頁 ----------
@@ -747,7 +827,9 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
   if (b.dataset.tab==='home') renderHome();
   if (b.dataset.tab==='settings') renderSettings();
   if (b.dataset.tab==='tpl') renderTpl();
-  if (b.dataset.tab==='rules') renderRules();
+  if (b.dataset.tab==='rules') loadRules();
+  if (b.dataset.tab==='comp') loadComp();
+  if (b.dataset.tab==='payroll') loadPayroll();
   if (b.dataset.tab==='onb') { CARD = null; renderCard(); showOnbPane('pHome'); }
 });
 function goTab(tab){ document.querySelector(`nav button[data-tab="${tab}"]`).click(); }
@@ -867,107 +949,288 @@ function fillSel(id, items, placeholder){
   el.innerHTML = '<option value="">' + esc(placeholder) + '</option>' + items.map(i => '<option value="' + esc(i.v) + '">' + esc(i.t) + '</option>').join('');
   if (cur && items.some(i => i.v === cur)) el.value = cur;
 }
-function renderComp(){
+// ---------- 薪酬管理（全員唯讀名單，點選看細項） ----------
+let COMP_LIST = null;
+const COMP_ROLES = ['人事', '發起人'];
+function payGate(){
+  if (D.secOk) return true;
+  const box = document.getElementById('pmList');
+  if (box) box.innerHTML = '<div class="sub">薪資資料需先解鎖二次密碼：<button class="linkbtn" onclick="goTab(\'comp\')">前往薪酬管理解鎖</button></div>';
+  return false;
+}
+function unlockComp(){
+  const pw = document.getElementById('pw').value;
+  srv('unlockSecond', { pw }).then(() => { document.getElementById('pwErr').textContent = ''; refresh().then(loadComp); })
+    .catch(e => { document.getElementById('pwErr').textContent = e.message; });
+}
+function loadComp(){
   const gate = document.getElementById('compGate'), panel = document.getElementById('compPanel');
-  if (!D.comp) {
-    const canUnlock = ['人事','專案經理','發起人'].includes(D.role);
-    gate.style.display = canUnlock ? 'block' : 'none';
-    panel.style.display = 'none';
-    return;
-  }
+  if (!COMP_ROLES.includes(D.role)) { gate.style.display = 'none'; panel.innerHTML = '<div class="card sub">薪酬資料只提供人事與發起人檢視。</div>'; panel.style.display = 'block'; return; }
+  if (!D.secOk) { gate.style.display = 'block'; panel.style.display = 'none'; return; }
   gate.style.display = 'none'; panel.style.display = 'block';
-  fillSel('sEmp', rosterItems(), '選擇員工');
-  renderProj();
-  renderCompList();
-}
-function addProj(){ PROJ.push({ name: '', amount: 0, stop: '' }); renderProj(); }
-function renderProj(){
-  const el = document.getElementById('sProjList'); if (!el) return;
-  el.innerHTML = PROJ.length ? PROJ.map((p, i) => `
-    <div class="ptrow">
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <input value="${esc(p.name)}" placeholder="專案名稱" oninput="PROJ[${i}].name=this.value" style="width:200px">
-        <input type="number" min="0" step="1" value="${esc(p.amount)}" placeholder="金額" oninput="PROJ[${i}].amount=this.value" style="width:120px">
-        <input value="${esc(p.stop)}" placeholder="停發條件（選填）" oninput="PROJ[${i}].stop=this.value" style="width:200px">
-      </div>
-      <button class="x" title="移除" onclick="PROJ.splice(${i},1);renderProj()">×</button>
-    </div>`).join('') : '<div class="sub">尚無專案津貼</div>';
-}
-function salaryArgs(){
-  const emp = document.getElementById('sEmp').value;
-  if (!emp) { alert('請先選擇員工'); return null; }
-  return {
-    empNo: emp,
-    startDate: document.getElementById('sStart').value || '',
-    projects: PROJ.map(p => ({ name: p.name, amount: Number(p.amount) || 0, stop: p.stop || '' })),
-    transition: Number(document.getElementById('sTrans').value) || 0
-  };
-}
-function calcSalary(){
-  const a = salaryArgs(); if (!a) return;
-  srv('salaryCalc', a).then(r => { CALC_KEY = JSON.stringify(a); renderCalc(r); }).catch(e => alert(e.message));
-}
-function draftSalary(){
-  const a = salaryArgs(); if (!a) return;
-  if (CALC_KEY !== JSON.stringify(a)) { alert('請先按「試算」確認結果；修改任何欄位後需重新試算'); return; }
-  act('salaryDraft', a).then(r => { if (r) { CALC_KEY = null; document.getElementById('sPreview').innerHTML = ''; toast('已存為草案 ' + r); } });
-}
-function renderCalc(r){
-  const m = n => Number(n || 0).toLocaleString();
-  document.getElementById('sPreview').innerHTML = `
-    <table><tbody>
-      <tr><td>員工</td><td>${esc(r.empNo)}　${esc(r.name)}　${esc(r.grade)}・${esc(r.level || '等級未填')}・${esc(r.workType || '工作類別未填')}</td></tr>
-      <tr><td>年資</td><td>起算 ${esc(r.startDate)}，滿 ${r.years} 年（年資本俸 = 起薪 ${m(r.start)} + 年數 × 增幅 ${m(r.step)}，上限 ${m(r.cap)}）</td></tr>
-      <tr><td>年資本俸</td><td>${m(r.base)}</td></tr>
-      <tr><td>職務津貼（區間下限）</td><td>${m(r.job)}</td></tr>
-      <tr><td>管理津貼</td><td>${m(r.mgmt)}</td></tr>
-      <tr><td><strong>工資小計（計入平均工資）</strong></td><td><strong>${m(r.fixed)}</strong> ${r.capReached ? '<span class="pill warn">已達職等天花板</span>' : ''}</td></tr>
-      <tr><td>專案津貼</td><td>${m(r.project)}</td></tr>
-      <tr><td>過渡撥補</td><td>${m(r.transition)}</td></tr>
-      <tr><td><strong>合計</strong></td><td><strong>${m(r.total)}</strong></td></tr>
-    </tbody></table>
-    ${(r.warn || []).map(w => `<div class="sub" style="margin-top:6px">※ ${esc(w)}</div>`).join('')}`;
+  srv('payCompList', {}).then(r => { COMP_LIST = r; renderCompList(); })
+    .catch(e => { if (/二次密碼|解鎖|鎖定/.test(e.message)) refresh().then(loadComp); else alert(e.message); });
 }
 function renderCompList(){
-  const el = document.getElementById('sList'); if (!el || !D.comp) return;
-  if (!D.comp.length) { el.innerHTML = '<div class="sub">尚無薪資草案</div>'; return; }
-  el.innerHTML = '<table><thead><tr><th>員工編號</th><th>職等</th><th>工資小計</th><th>職等天花板</th><th>狀態</th><th>簽回附件（Drive 檔案 ID）</th><th>操作</th></tr></thead><tbody>' +
-    D.comp.map(c => {
-      let calc = {}; try { calc = JSON.parse(c['試算JSON'] || '{}'); } catch (e) {}
-      const isDraft = String(c['狀態']).startsWith('草案');
-      const over = typeof calc.cap === 'number' && Number(c['薪資']) > calc.cap;
-      const btn = isDraft ? `<input id="at-${esc(c.id)}" placeholder="附件 Drive ID" style="width:180px">
-        <button class="act" onclick="signComp('${ja(c.id)}')">標記紙本已簽回</button>` : '—';
-      return `<tr><td>${esc(c['員工編號'])}　${esc(nameOf(c['員工編號']))}</td><td>${esc(c['職等'])}</td>
-        <td>${Number(c['薪資']).toLocaleString()} ${over ? '<span class="pill bad">超過天花板</span>' : ''}</td>
-        <td>${typeof calc.cap === 'number' ? calc.cap.toLocaleString() : '—'}</td>
-        <td><span class="pill ${isDraft ? 'warn' : 'ok'}">${esc(c['狀態'])}</span></td>
-        <td>${esc(c['附件DriveID'] || '—')}</td><td>${btn}</td></tr>`;
-    }).join('') + '</tbody></table>';
+  const el = document.getElementById('compTable'); if (!el || !COMP_LIST) return;
+  const q = (document.getElementById('cSearch').value || '').trim();
+  const m = n => Number(n || 0).toLocaleString();
+  const rows = COMP_LIST.rows.filter(r => !q || (r.empNo + r.name + r.dept).indexOf(q) >= 0);
+  if (!rows.length) { el.innerHTML = '<div class="sub">沒有符合的員工</div>'; return; }
+  const sum = k => rows.reduce((s, r) => s + (Number(r[k]) || 0), 0);
+  el.innerHTML = '<table><thead><tr><th>項次</th><th>員工編號</th><th>員工姓名</th><th>年資</th><th>年資本俸</th><th>職務津貼</th><th>管理津貼</th><th>工資小計</th><th>專案津貼</th><th>過度撥補</th><th>總計</th></tr></thead><tbody>' +
+    rows.map(r => `<tr style="cursor:pointer" onclick="openCompDetail('${ja(r.empNo)}')"><td>${r.seq}</td><td>${esc(r.empNo)}</td><td>${esc(r.name)}${r.hasComp ? '' : ' <span class="pill warn">無現行版本</span>'}</td><td>${r.years == null ? '—' : r.years}</td><td>${m(r.base)}</td><td>${m(r.job)}</td><td>${m(r.mgmt)}</td><td>${m(r.fixed)}</td><td>${m(r.project)}</td><td>${m(r.transition)}</td><td>${m(r.total)}</td></tr>`).join('') +
+    `<tr><td colspan="4"><b>合計</b></td>${['base', 'job', 'mgmt', 'fixed', 'project', 'transition', 'total'].map(k => `<td><b>${m(sum(k))}</b></td>`).join('')}</tr></tbody></table>`;
 }
-function unlockComp(){
-  const pw = document.getElementById('pw').value;
-  srv('unlockSecond', {pw}).then(()=>{ document.getElementById('pwErr').textContent=''; refresh(); })
-    .catch(e=>{ document.getElementById('pwErr').textContent = e.message; });
-}
-function signComp(idE){
-  const id = dj(idE);
-  const a = document.getElementById('at-'+id).value.trim();
-  if (!a){ alert('必須填入已簽回附件的 Drive 檔案 ID'); return; }
-  act('compSign', {id, attachmentId:a});
+function openCompDetail(idE){
+  const empNo = dj(idE);
+  srv('payCompDetail', { empNo }).then(d => {
+    const m = n => Number(n || 0).toLocaleString();
+    const t = d.texts || {};
+    const pj = (d.projects || []).map(p => `<tr><td>${esc(p.name)}</td><td>${m(p.amount)}</td><td>${esc(p.stop || '—')}</td></tr>`).join('') || '<tr><td colspan="3" class="sub">無專案津貼</td></tr>';
+    const block = (title, amt, rule) => `<div style="margin-top:14px"><b>${title}</b>　${m(amt)}<div class="sub" style="white-space:pre-wrap">${esc(rule || '（尚未填寫發放收回規則）')}</div></div>`;
+    openModal(`<h2>${esc(d.empNo)}　${esc(d.name)}</h2>
+      <div class="sub">職等 ${esc(d.grade || '—')}　年資 ${d.years == null ? '—' : d.years + ' 年'}　${esc(d.gradeNote || '')}</div>
+      ${d.hasComp ? '' : '<div class="sub" style="margin-top:8px">此員工沒有現行有效的薪資版本。</div>'}
+      ${block('年資本俸', d.base, '依職等起薪、年增幅與天花板計算。')}
+      ${block('職務津貼', d.job, t.job)}
+      ${block('管理津貼', d.mgmt, t.mgmt)}
+      <div style="margin-top:14px"><b>專案津貼</b>　${m(d.project)}<table style="margin-top:6px"><thead><tr><th>專案</th><th>金額</th><th>停發條件</th></tr></thead><tbody>${pj}</tbody></table><div class="sub" style="white-space:pre-wrap">${esc(t.project || '（尚未填寫發放收回規則）')}</div></div>
+      ${block('過度撥補（※恩惠性給予，不計入平均工資）', d.transition, t.transition)}
+      <div class="ecFoot"><button class="act ghost" onclick="closeModal()">關閉</button></div>`);
+  }).catch(e => alert(e.message));
 }
 
-function unlockComp(){
-  const pw = document.getElementById('pw').value;
-  srv('unlockSecond', {pw}).then(()=>{ document.getElementById('pwErr').textContent=''; refresh(); })
-    .catch(e=>{ document.getElementById('pwErr').textContent = e.message; });
+// ---------- 薪資規則（費率、扣薪、津貼文字、級距匯入） ----------
+let RULE_DATA = null;
+const GRADES = ['G', 'F', 'E', 'D下', 'D上', 'C副', 'C經', '副總', '總'];
+const TEXT_KEYS = [['job', '職務津貼'], ['mgmt', '管理津貼'], ['project', '專案津貼'], ['transition', '過度撥補（※恩惠性給予）'], ['special', '特殊津貼']];
+function loadRules(){
+  if (!isHR()) return;
+  srv('payRulesGet', {}).then(r => { RULE_DATA = r; renderRules(); loadBrkStatus(); }).catch(e => alert(e.message));
 }
-function signComp(idE){
-  const id = dj(idE);
-  const a = document.getElementById('at-'+id).value.trim();
-  if (!a){ alert('必須填入已簽回附件的 Drive 檔案 ID'); return; }
-  act('compSign', {id, attachmentId:a});
+function renderRules(){
+  if (!RULE_DATA) return;
+  const dis = D.role === '人事' ? '' : ' disabled';
+  const r = RULE_DATA.rates, l = RULE_DATA.leave;
+  const inp = (id, v) => `<input type="number" step="0.001" min="0" max="1" id="${id}" value="${v}"${dis} style="width:120px">`;
+  document.getElementById('ruleRates').innerHTML = `<table><tbody>
+    <tr><td>勞保費率</td><td>${inp('rt_labor', r.labor)}</td><td>員工負擔比率</td><td>${inp('rt_laborEmp', r.laborEmp)}</td></tr>
+    <tr><td>勞保公司負擔比率</td><td>${inp('rt_laborCo', r.laborCo)}</td><td>勞退公司提繳率</td><td>${inp('rt_pensionCo', r.pensionCo)}</td></tr>
+    <tr><td>職災費率（待確認，預設 0）</td><td>${inp('rt_occ', r.occ)}</td><td></td><td></td></tr>
+    <tr><td>病假扣薪比例</td><td>${inp('lv_sick', l.sick)}</td><td>生理假扣薪比例（待確認）</td><td>${inp('lv_physio', l.physio)}</td></tr>
+    <tr><td>事假扣薪比例</td><td>${inp('lv_personal', l.personal)}</td><td>特休扣薪比例</td><td>${inp('lv_annual', l.annual)}</td></tr>
+    <tr><td>其他假別扣薪比例</td><td>${inp('lv_other', l.other)}</td><td></td><td></td></tr></tbody></table>`;
+  const t = RULE_DATA.text || {};
+  const ta = (id, v) => `<textarea id="${id}" rows="2" style="width:100%"${dis}>${esc(v || '')}</textarea>`;
+  document.getElementById('ruleTexts').innerHTML = TEXT_KEYS.map(([k, lab]) => `<div class="frow"><div class="fl">${lab}</div><div>${ta('tx_' + k, t[k])}</div></div>`).join('') +
+    '<h3 style="margin-top:12px">各職等補充說明</h3>' + GRADES.map(g => `<div class="frow"><div class="fl">${g}</div><div>${ta('tg_' + g, (t.grades || {})[g])}</div></div>`).join('');
 }
+function saveRules(){
+  if (D.role !== '人事') { alert('只有人事可以修改薪資規則'); return; }
+  const n = id => Number(document.getElementById(id).value);
+  const payload = {
+    rates: { labor: n('rt_labor'), laborEmp: n('rt_laborEmp'), laborCo: n('rt_laborCo'), pensionCo: n('rt_pensionCo'), occ: n('rt_occ') },
+    leave: { sick: n('lv_sick'), physio: n('lv_physio'), personal: n('lv_personal'), annual: n('lv_annual'), other: n('lv_other') },
+    text: { grades: {} }
+  };
+  TEXT_KEYS.forEach(([k]) => { payload.text[k] = document.getElementById('tx_' + k).value; });
+  GRADES.forEach(g => { const v = document.getElementById('tg_' + g).value; if (v) payload.text.grades[g] = v; });
+  act('payRuleSave', { json: JSON.stringify(payload) }).then(r => { if (r !== undefined) loadRules(); });
+}
+function brkTemplate(){
+  const t = document.getElementById('bTable').value;
+  document.getElementById('bRows').placeholder = t === '健保' ? '1,29500,458,916,1374,1832,1428,238' : '1,29500';
+}
+function brkImport(){
+  if (D.role !== '人事') { alert('只有人事可以匯入級距'); return; }
+  const table = document.getElementById('bTable').value, year = document.getElementById('bYear').value.trim();
+  const lines = document.getElementById('bRows').value.split(/\n/).map(x => x.trim()).filter(Boolean);
+  let rows;
+  try {
+    rows = lines.map((ln, i) => {
+      const c = ln.split(/[,\t]/).map(x => x.trim().replace(/,/g, ''));
+      const lv = parseInt(c[0], 10), amt = parseInt(c[1], 10);
+      if (isNaN(lv) || isNaN(amt)) throw new Error('第 ' + (i + 1) + ' 行格式錯誤');
+      const o = { level: lv, amount: amt };
+      if (table === '健保') {
+        if (c.length < 8) throw new Error('健保需 8 欄：級,投保金額,本人,+1眷,+2眷,+3眷,投保單位,政府補助');
+        o.d = { self: +c[2], d1: +c[3], d2: +c[4], d3: +c[5], co: +c[6], sub: +c[7] };
+      }
+      return o;
+    });
+  } catch (e) { alert(e.message); return; }
+  srv('payBrkImport', { year, table, rows: JSON.stringify(rows) })
+    .then(n => { toast('已匯入 ' + n + ' 級'); loadBrkStatus(); }).catch(e => alert(e.message));
+}
+function loadBrkStatus(){
+  srv('payBrkYears', {}).then(y => {
+    const ks = Object.keys(y);
+    document.getElementById('brkStatus').innerHTML = ks.length
+      ? ks.map(k => k + ' 年：' + Object.keys(y[k]).map(t => t + ' ' + y[k][t] + ' 級').join('、')).join('<br>')
+      : '尚未匯入任何級距';
+  }).catch(() => {});
+}
+
+// ---------- 薪資月作業 ----------
+let PM = { period: '', list: [], empNo: '', status: '', adds: [], deds: [] };
+const OTK = ['w12', 'w34', 'r12', 'r38', 'r912', 'h18', 'h910'];
+function loadPayroll(){
+  if (!isHR()) return;
+  if (!document.getElementById('pmPeriod').value) {
+    const d = todayTW();
+    document.getElementById('pmPeriod').value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  }
+  fillSel('setEmp', rosterItems(), '選擇員工');
+  loadPayMonth();
+  loadPaySlipStatus();
+  loadBrkStatus();
+}
+function loadPayMonth(){
+  if (!payGate()) return;
+  PM.period = document.getElementById('pmPeriod').value;
+  if (!PM.period) return;
+  document.getElementById('pmEditCard').style.display = 'none';
+  srv('payMonList', { period: PM.period }).then(list => { PM.list = list; renderPayList(); })
+    .catch(e => alert(e.message));
+}
+function renderPayList(){
+  const m = n => n == null ? '—' : Number(n).toLocaleString();
+  document.getElementById('pmList').innerHTML = '<table><thead><tr><th>員工編號</th><th>員工姓名</th><th>狀態</th><th>核定薪資</th><th>公司總支出</th></tr></thead><tbody>' +
+    PM.list.map(r => `<tr style="cursor:pointer" onclick="pmSelect('${ja(r.empNo)}')"><td>${esc(r.empNo)}</td><td>${esc(r.name)}</td><td><span class="pill ${r.status === '定稿' ? 'ok' : r.status === '草案' ? 'warn' : ''}">${esc(r.status)}</span></td><td>${m(r.net)}</td><td>${m(r.companyTotal)}</td></tr>`).join('') + '</tbody></table>';
+}
+function setNum(id, v){ document.getElementById(id).value = v == null ? 0 : v; }
+function pmSelect(idE){
+  PM.empNo = dj(idE);
+  srv('payMonGet', { period: PM.period, empNo: PM.empNo }).then(r => {
+    const x = (r && r.input) || {};
+    PM.status = r ? r.status : '未輸入';
+    document.getElementById('pmTitle').textContent = PM.period + '　' + PM.empNo + '　' + nameOf(PM.empNo) + '（' + PM.status + '）';
+    setNum('pmDays', x.days); setNum('pmLate', x.lateMin); setNum('pmSpecial', x.special);
+    setNum('pmTax', x.incomeTax); setNum('pmWelfare', x.welfare);
+    ['physio', 'sick', 'personal', 'annual', 'other'].forEach(k => setNum('pmL_' + k, (x.leave || {})[k]));
+    OTK.forEach(k => { setNum('pmO_' + k, (x.otSys || {})[k]); setNum('pmR_' + k, (x.otRef || {})[k]); });
+    PM.adds = (x.add || []).slice(); PM.deds = (x.deduct || []).slice();
+    renderPmRows();
+    const locked = PM.status === '定稿';
+    document.querySelectorAll('#pmEditCard input, #pmEditCard textarea').forEach(e => { e.disabled = locked; });
+    document.getElementById('pmRule').textContent = locked ? '此月已定稿，如需修改請先撤回定稿。' : '加班計薪以「系統申請」為準；「參考」僅供對照，不計薪。';
+    document.getElementById('pmPreview').innerHTML = '';
+    document.getElementById('pmEditCard').style.display = 'block';
+  }).catch(e => alert(e.message));
+}
+function renderPmRows(){
+  const draw = (arr, kind) => arr.map((x, i) => `<div class="ptrow"><div style="display:flex;gap:8px;flex-wrap:wrap"><input value="${esc(x.name)}" placeholder="項目名稱" oninput="PM.${kind}[${i}].name=this.value" style="width:200px"><input type="number" min="0" value="${esc(x.amount)}" placeholder="金額" oninput="PM.${kind}[${i}].amount=Number(this.value)||0" style="width:120px"></div><button class="x" onclick="PM.${kind}.splice(${i},1);renderPmRows()">×</button></div>`).join('') || '<div class="sub">無</div>';
+  document.getElementById('pmAddList').innerHTML = draw(PM.adds, 'adds');
+  document.getElementById('pmDedList').innerHTML = draw(PM.deds, 'deds');
+}
+function pmRowAdd(kind){
+  (kind === 'add' ? PM.adds : PM.deds).push({ name: '', amount: 0 });
+  renderPmRows();
+}
+function collectPm(){
+  const n = id => Number(document.getElementById(id).value) || 0;
+  const obj = { days: n('pmDays'), lateMin: n('pmLate'), special: n('pmSpecial'), incomeTax: n('pmTax'), welfare: n('pmWelfare'),
+    leave: { physio: n('pmL_physio'), sick: n('pmL_sick'), personal: n('pmL_personal'), annual: n('pmL_annual'), other: n('pmL_other') },
+    otSys: {}, otRef: {},
+    add: PM.adds.filter(x => x.name || x.amount), deduct: PM.deds.filter(x => x.name || x.amount) };
+  OTK.forEach(k => { obj.otSys[k] = n('pmO_' + k); obj.otRef[k] = n('pmR_' + k); });
+  return obj;
+}
+function pmPreview(){
+  if (!PM.empNo) { alert('請先從名單選擇員工'); return; }
+  srv('payPreview', { period: PM.period, empNo: PM.empNo, json: JSON.stringify(collectPm()) })
+    .then(renderPayCalc).catch(e => alert(e.message));
+}
+function renderPayCalc(r){
+  const m = n => Number(n || 0).toLocaleString();
+  const row = (k, v) => `<tr><td>${k}</td><td>${v}</td></tr>`;
+  document.getElementById('pmPreview').innerHTML = `<table><tbody>
+    ${row('薪資種類', esc(r.payType) + (r.payType === '日薪' ? '（日薪 ' + m(r.daily) + '，出勤 ' + r.days + ' 日）' : ''))}
+    ${row('本薪', m(r.base))}${row('職務津貼', m(r.job))}${row('管理津貼', m(r.mgmt))}
+    ${row('<b>工資小計（計入平均工資）</b>', '<b>' + m(r.fixed) + '</b>')}
+    ${row('專案津貼', m(r.project))}${row('過度撥補', m(r.transition))}${row('特殊津貼', m(r.special))}
+    ${row('<b>總計</b>', '<b>' + m(r.total) + '</b>')}
+    ${row('時薪（換算）', r.hourly)}
+    ${row('加班費（系統申請）', m(r.otPay))}
+    ${row('加班參考（不計薪）', m(r.otRefAmt))}
+    ${row('遲到早退扣款', '−' + m(r.late))}
+    ${row('請假扣薪', '−' + m(r.leaveDed))}
+    ${row('其他加項', m(r.addSum))}${row('其他減項', '−' + m(r.deductSum))}
+    ${row('勞保自付（級距 ' + m(r.labor.level) + '）', '−' + m(r.labor.emp))}
+    ${row('健保自付（級距 ' + m(r.health.level) + '）', '−' + m(r.health.self))}
+    ${row('健保眷屬自付（' + r.health.dep + ' 眷）', '−' + m(r.health.depAmt))}
+    ${row('勞退自提（' + r.pension.vol + '%）', '−' + m(r.pension.self))}
+    ${row('代扣所得稅', '−' + m(r.incomeTax))}${row('福利金', '−' + m(r.welfare))}
+    ${row('<b>核定薪資（實發）</b>', '<b>' + m(r.net) + '</b>')}
+    ${row('勞保公司負擔', m(r.labor.co))}${row('健保公司負擔', m(r.health.co))}${row('勞退公司提繳', m(r.pension.co))}${row('職災公司負擔', m(r.occ.co))}
+    ${row('<b>公司總支出</b>', '<b>' + m(r.companyTotal) + '</b>')}
+  </tbody></table>${(r.warn || []).map(w => `<div class="sub" style="margin-top:6px">※ ${esc(w)}</div>`).join('')}`;
+}
+function pmSave(){
+  if (!PM.empNo) { alert('請先從名單選擇員工'); return; }
+  act('payMonSave', { period: PM.period, empNo: PM.empNo, json: JSON.stringify(collectPm()) }).then(r => {
+    if (!r) return;
+    if (r.warn && r.warn.length) alert('提醒：\n' + r.warn.join('\n'));
+    loadPayMonth(); pmSelect(ja(PM.empNo));
+  });
+}
+function pmFinal(){
+  if (!PM.empNo) return;
+  if (!confirm('定稿後不能修改，確定定稿？')) return;
+  act('payMonFinal', { period: PM.period, empNo: PM.empNo }).then(r => { if (r) { loadPayMonth(); pmSelect(ja(PM.empNo)); } });
+}
+function pmReopen(){
+  if (!PM.empNo) return;
+  if (!confirm('撤回定稿後才能修改，確定撤回？')) return;
+  act('payMonReopen', { period: PM.period, empNo: PM.empNo }).then(r => { if (r) { loadPayMonth(); pmSelect(ja(PM.empNo)); } });
+}
+function loadEmpSet(){
+  const emp = document.getElementById('setEmp').value;
+  if (!emp || !payGate()) return;
+  srv('paySetGet', { empNo: emp }).then(s => {
+    document.getElementById('setType').value = s.type;
+    setNum('setDaily', s.daily);
+    document.getElementById('setDep').value = String(s.dep);
+    setNum('setVol', Math.round(s.vol * 1000) / 10);
+    setNum('setInsL', s.insLabor); setNum('setInsH', s.insHealth);
+  }).catch(e => alert(e.message));
+}
+function saveEmpSet(){
+  const emp = document.getElementById('setEmp').value;
+  if (!emp) { alert('請先選擇員工'); return; }
+  act('paySetSave', { empNo: emp, json: JSON.stringify({
+    type: document.getElementById('setType').value,
+    daily: Number(document.getElementById('setDaily').value) || 0,
+    dep: Number(document.getElementById('setDep').value) || 0,
+    vol: Number(document.getElementById('setVol').value) || 0,
+    insLabor: Number(document.getElementById('setInsL').value) || 0,
+    insHealth: Number(document.getElementById('setInsH').value) || 0
+  }) }).then(r => { if (r) loadEmpSet(); });
+}
+function loadPaySlipStatus(){
+  if (!payGate()) return;
+  const period = document.getElementById('pmPeriod').value;
+  if (!period) return;
+  srv('paySlipStatus', { period }).then(list => {
+    document.getElementById('slipStatus').innerHTML = list.length
+      ? '<table><thead><tr><th>員工編號</th><th>狀態</th><th>寄送時間</th><th>回簽時間</th></tr></thead><tbody>' + list.map(x => `<tr><td>${esc(x.empNo)}　${esc(nameOf(x.empNo))}</td><td>${esc(x.status)}</td><td>${esc(x.sentAt || '—')}</td><td>${esc(x.signedAt || '—')}</td></tr>`).join('') + '</tbody></table>'
+      : '<div class="sub">本月尚未寄出薪資單</div>';
+  }).catch(() => {});
+}
+function mailPayslips(){
+  const period = PM.period || document.getElementById('pmPeriod').value;
+  if (!period) { alert('請先選擇月份'); return; }
+  const ids = PM.list.filter(r => r.status === '定稿').map(r => r.empNo);
+  if (!ids.length) { alert('本月沒有已定稿的員工'); return; }
+  if (!confirm('將寄送 ' + ids.length + ' 位員工的薪資單（含回簽連結）。確定寄出？')) return;
+  srv('payMail', { period, empNos: ids }).then(r => {
+    toast('已寄出 ' + r.sent.length + ' 封');
+    if (r.skipped.length) alert('未寄出：\n' + r.skipped.join('\n'));
+    loadPaySlipStatus();
+  }).catch(e => alert(e.message));
+}
+
 
 // ---------- C 在職事件 ----------
 function renderEventForm(){
@@ -2258,41 +2521,7 @@ function printSign(){
   printPrep('print-sign');
 }
 
-// ---------- 薪資規則（人事、發起人可調整） ----------
-let RULE_CO = 'TC';
-let RULE_DRAFT = null;
-function renderRules(){
-  if (!D.tplEdit || !D.tplEdit.salary) return;
-  if (!RULE_DRAFT) RULE_DRAFT = JSON.parse(JSON.stringify(D.tplEdit.salary));
-  document.getElementById('ruleCo').innerHTML = ['TC'].map(c => `<button class="${c === RULE_CO ? 'on' : ''}" onclick="RULE_CO='${c}';renderRules()">${esc(RULE_DRAFT[c].name)}</button>`).join('');
-  const co = RULE_DRAFT[RULE_CO];
-  const lv = ['一級', '二級', '三級', '四級'];
-  const num = (i, p) => `<input type="number" value="${co.grades[i][p]}" style="width:96px" onchange="ruleSet(${i},'${p}',Number(this.value))">`;
-  const rng = (i, kind, j) => {
-    const r = co.grades[i][kind];
-    if (!r) return '<td class="sub" style="margin:0">—</td>';
-    const p = r[j];
-    const txt = p[0] === p[1] ? String(p[0]) : p[0] + '~' + p[1];
-    return `<td><input value="${txt}" style="width:110px" onchange="ruleRng(${i},'${kind}',${j},this.value)"></td>`;
-  };
-  document.getElementById('ruleBody').innerHTML = (co.note ? `<div class="note">${esc(co.note)}</div>` : '') +
-    `<div style="overflow:auto"><table><thead><tr><th>職等</th><th>職稱</th><th>起薪</th><th>年增幅上限</th><th>天花板</th><th>管理津貼</th>${lv.map(l => `<th>外勤 ${l}</th>`).join('')}${lv.map(l => `<th>內勤 ${l}</th>`).join('')}</tr></thead><tbody>` +
-    co.grades.map((g, i) => `<tr><td><b>${esc(g.g)}</b></td><td>${esc(g.title)}</td><td>${num(i, 'start')}</td><td>${num(i, 'step')}</td><td>${num(i, 'cap')}</td><td>${num(i, 'mgmt')}</td>${[0, 1, 2, 3].map(j => rng(i, 'field', j)).join('')}${[0, 1, 2, 3].map(j => rng(i, 'office', j)).join('')}</tr>`).join('') +
-    `</tbody></table></div><div class="sub" style="margin-top:8px">津貼區間以「下限~上限」填寫，例如 1000~4000；只有一個數字代表固定金額。「—」表示該職等沒有此津貼表。</div>`;
-}
-function ruleSet(i, p, v){ RULE_DRAFT[RULE_CO].grades[i][p] = v; }
-function ruleRng(i, kind, j, t){
-  const m = String(t).replace(/,/g, '').match(/\d+/g) || ['0'];
-  const a = +m[0], b = m.length > 1 ? +m[1] : a;
-  RULE_DRAFT[RULE_CO].grades[i][kind][j] = [Math.min(a, b), Math.max(a, b)];
-}
-function saveRules(){
-  act('tplSave', { module: 'salary', json: JSON.stringify(RULE_DRAFT) }).then(r => { if (r) { RULE_DRAFT = null; renderRules(); toast('薪資參數已套用'); } });
-}
-function resetRules(){
-  if (!confirm('把薪資參數恢復為系統預設（太綺水電參數表 v3.0）？')) return;
-  act('tplSave', { module: 'salary', json: '{}' }).then(r => { if (r) { RULE_DRAFT = null; renderRules(); toast('已恢復預設薪資參數'); } });
-}
+
 
 // ---------- 啟動 ----------
 decorateNav();
