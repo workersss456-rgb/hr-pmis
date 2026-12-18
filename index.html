@@ -575,17 +575,23 @@
 
 <section id="rules">
   <h2>薪資規則</h2>
-  <div class="sub">公司薪資管理辦法規則。費率、扣薪比例與津貼文字可由人事調整；勞健保級距依年度匯入。</div>
+  <div class="sub">費率來自各年度級距 Excel 匯入（費率工作表）。假別、津貼與職等皆為列表，可新增，系統不預設任何項目。</div>
   <div class="card">
-    <h2>費率與扣薪比例</h2>
-    <div class="sub">費率以小數填寫（例 0.125 = 12.5%）。扣薪比例乘以時薪：病假 0.5 = 半薪扣款、事假 1 = 全扣。</div>
-    <div id="ruleRates"></div>
+    <h2>假別扣薪比例</h2>
+    <div class="sub">扣薪 = 時薪 × 扣薪比例 × 時數。病假 0.5 為半薪扣款；事假 1 為全扣；生理假為待確認項目。</div>
+    <div id="ruleLeave"></div>
     <div class="ecFoot"><button class="act teal" onclick="saveRules()">儲存規則</button></div>
   </div>
   <div class="card">
     <h2>津貼發放與收回規則</h2>
-    <div class="sub">內容由人工輸入，每項可能不同。※ 僅為提示；「過度撥補」屬恩惠性給予，不計入平均工資。</div>
+    <div class="sub">每一類津貼都可新增多列，每列為一項。※ 僅為提示；過度撥補屬恩惠性給予，不計入平均工資。</div>
     <div id="ruleTexts"></div>
+    <div class="ecFoot"><button class="act teal" onclick="saveRules()">儲存規則</button></div>
+  </div>
+  <div class="card">
+    <h2>各職等補充說明</h2>
+    <div class="sub">各公司的職等、底薪與天花板不同，請自行新增，系統不預設職等。</div>
+    <div id="ruleGrades"></div>
     <div class="ecFoot"><button class="act teal" onclick="saveRules()">儲存規則</button></div>
   </div>
   <div class="card">
@@ -596,6 +602,12 @@
     <div id="brkPreview" style="margin-top:10px"></div>
     <div style="margin-top:10px"><button class="act teal" id="brkConfirm" disabled onclick="brkConfirm()">確認匯入</button></div>
     <div id="brkStatus" class="sub" style="margin-top:10px"></div>
+  </div>
+  <div class="card">
+    <h2>年度級距成本</h2>
+    <div class="sub">匯入後可檢視該年度每一級的員工與公司負擔（依該年度費率計算）。</div>
+    <div class="frow"><div class="fl">民國年度</div><div><input id="costYear" value="115" style="width:80px"> <button class="act" onclick="loadCostView()">檢視</button></div></div>
+    <div id="costBox" style="margin-top:10px"></div>
   </div>
 </section>
 
@@ -616,8 +628,8 @@
       <label>病假<input type="number" id="pmL_sick" min="0" value="0"></label>
       <label>事假<input type="number" id="pmL_personal" min="0" value="0"></label>
       <label>特休<input type="number" id="pmL_annual" min="0" value="0"></label>
-      <label>其他假別<input type="number" id="pmL_other" min="0" value="0"></label>
     </div></div>
+    <div class="frow"><div class="fl">其他假別時數</div><div><div id="pmOtherList"></div><button class="linkbtn" onclick="pmOtherAdd()">＋ 新增假別</button><datalist id="pmOtherNames"></datalist></div></div>
     <div class="frow"><div class="fl">加班（系統申請，計薪）</div><div class="pmGrid">
       <label>平常日 1–2h<input type="number" id="pmO_w12" min="0" value="0"></label>
       <label>平常日 3–4h<input type="number" id="pmO_w34" min="0" value="0"></label>
@@ -989,54 +1001,85 @@ function openCompDetail(idE){
     const t = d.texts || {};
     const pj = (d.projects || []).map(p => `<tr><td>${esc(p.name)}</td><td>${m(p.amount)}</td><td>${esc(p.stop || '—')}</td></tr>`).join('') || '<tr><td colspan="3" class="sub">無專案津貼</td></tr>';
     const block = (title, amt, rule) => `<div style="margin-top:14px"><b>${title}</b>　${m(amt)}<div class="sub" style="white-space:pre-wrap">${esc(rule || '（尚未填寫發放收回規則）')}</div></div>`;
+    const ruleTable = arr => (arr && arr.length) ? `<table style="margin-top:6px"><thead><tr><th>項次</th><th>津貼名稱</th><th>金額</th><th>說明</th></tr></thead><tbody>${arr.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.name)}</td><td>${m(x.amount)}</td><td>${esc(x.note)}</td></tr>`).join('')}</tbody></table>` : '<div class="sub">（尚未設定發放收回規則）</div>';
+    const blockList = (title, amt, arr) => `<div style="margin-top:14px"><b>${title}</b>　${m(amt)}${ruleTable(arr)}</div>`;
     openModal(`<h2>${esc(d.empNo)}　${esc(d.name)}</h2>
       <div class="sub">職等 ${esc(d.grade || '—')}　年資 ${d.years == null ? '—' : d.years + ' 年'}　${esc(d.gradeNote || '')}</div>
       ${d.hasComp ? '' : '<div class="sub" style="margin-top:8px">此員工沒有現行有效的薪資版本。</div>'}
       ${block('年資本俸', d.base, '依職等起薪、年增幅與天花板計算。')}
-      ${block('職務津貼', d.job, t.job)}
-      ${block('管理津貼', d.mgmt, t.mgmt)}
-      <div style="margin-top:14px"><b>專案津貼</b>　${m(d.project)}<table style="margin-top:6px"><thead><tr><th>專案</th><th>金額</th><th>停發條件</th></tr></thead><tbody>${pj}</tbody></table><div class="sub" style="white-space:pre-wrap">${esc(t.project || '（尚未填寫發放收回規則）')}</div></div>
-      ${block('過度撥補（※恩惠性給予，不計入平均工資）', d.transition, t.transition)}
+      ${blockList('職務津貼', d.job, t.job)}
+      ${blockList('管理津貼', d.mgmt, t.mgmt)}
+      <div style="margin-top:14px"><b>專案津貼</b>　${m(d.project)}<table style="margin-top:6px"><thead><tr><th>專案</th><th>金額</th><th>停發條件</th></tr></thead><tbody>${pj}</tbody></table>${ruleTable(t.project)}</div>
+      ${blockList('過度撥補（※恩惠性給予，不計入平均工資）', d.transition, t.transition)}
       <div class="ecFoot"><button class="act ghost" onclick="closeModal()">關閉</button></div>`);
   }).catch(e => alert(e.message));
 }
 
-// ---------- 薪資規則（費率、扣薪、津貼文字、級距匯入） ----------
+// ---------- 薪資規則：假別、津貼、職等（列表，可新增）與年度成本檢視 ----------
 let RULE_DATA = null;
-const GRADES = ['G', 'F', 'E', 'D下', 'D上', 'C副', 'C經', '副總', '總'];
-const TEXT_KEYS = [['job', '職務津貼'], ['mgmt', '管理津貼'], ['project', '專案津貼'], ['transition', '過度撥補（※恩惠性給予）'], ['special', '特殊津貼']];
+const OTHER_FIELDS = [{ k: 'name', label: '假別名稱', w: 200 }, { k: 'ratio', label: '扣薪比例', type: 'number', step: '0.01', w: 110 }, { k: 'note', label: '說明', w: 300 }];
+const TEXT_FIELDS = [{ k: 'name', label: '津貼名稱', w: 200 }, { k: 'amount', label: '金額', type: 'number', w: 120 }, { k: 'note', label: '說明', w: 300 }];
+const GRADE_FIELDS = [{ k: 'grade', label: '職等', w: 120 }, { k: 'base', label: '底薪', type: 'number', w: 120 }, { k: 'cap', label: '天花板', type: 'number', w: 120 }, { k: 'note', label: '說明', w: 300 }];
+const FIELD_MAP = { 'leave.otherItems': OTHER_FIELDS, 'text.job': TEXT_FIELDS, 'text.mgmt': TEXT_FIELDS, 'text.project': TEXT_FIELDS, 'text.transition': TEXT_FIELDS, 'text.special': TEXT_FIELDS, 'grades': GRADE_FIELDS };
+const TEXT_TITLES = [['job', '職務津貼'], ['mgmt', '管理津貼'], ['project', '專案津貼'], ['transition', '過度撥補（※恩惠性給予）'], ['special', '特殊津貼']];
+const canEditRules = () => ['人事', '發起人'].includes(D.role);
+function getPath(p){ return p.split('.').reduce((o, k) => o[k], RULE_DATA); }
 function loadRules(){
   if (!isHR()) return;
   srv('payRulesGet', {}).then(r => { RULE_DATA = r; renderRules(); loadBrkStatus(); }).catch(e => alert(e.message));
 }
+function editList(path){
+  const fields = FIELD_MAP[path];
+  const arr = getPath(path);
+  const dis = canEditRules() ? '' : ' disabled';
+  const head = '<tr><th style="width:50px">項次</th>' + fields.map(f => `<th>${f.label}</th>`).join('') + '<th style="width:50px"></th></tr>';
+  const rows = arr.map((x, i) => `<tr><td>${i + 1}</td>` + fields.map(f => `<td><input type="${f.type || 'text'}"${f.step ? ` step="${f.step}"` : ''} value="${esc(x[f.k])}" style="width:${f.w}px"${dis} oninput="listSet('${path}',${i},'${f.k}','${f.type || 'text'}',this.value)"></td>`).join('') + `<td><button class="x" title="刪除" onclick="listDel('${path}',${i})"${dis}>×</button></td></tr>`).join('');
+  return `<div style="overflow:auto"><table><thead>${head}</thead><tbody>${rows}</tbody></table></div>` +
+    (arr.length ? '' : '<div class="sub">尚未新增</div>') +
+    `<button class="linkbtn" onclick="listAdd('${path}')"${dis}>＋ 新增</button>`;
+}
+function listSet(path, i, k, type, v){ getPath(path)[i][k] = type === 'number' ? (Number(v) || 0) : v; }
+function listAdd(path){
+  const blank = {};
+  FIELD_MAP[path].forEach(f => { blank[f.k] = f.type === 'number' ? 0 : ''; });
+  getPath(path).push(blank);
+  renderRules();
+}
+function listDel(path, i){ getPath(path).splice(i, 1); renderRules(); }
 function renderRules(){
   if (!RULE_DATA) return;
-  const dis = ['人事', '發起人'].includes(D.role) ? '' : ' disabled';
-  const r = RULE_DATA.rates, l = RULE_DATA.leave;
-  const inp = (id, v) => `<input type="number" step="0.001" min="0" max="1" id="${id}" value="${v}"${dis} style="width:120px">`;
-  document.getElementById('ruleRates').innerHTML = `<table><tbody>
-    <tr><td>勞保費率</td><td>${inp('rt_labor', r.labor)}</td><td>員工負擔比率</td><td>${inp('rt_laborEmp', r.laborEmp)}</td></tr>
-    <tr><td>勞保公司負擔比率</td><td>${inp('rt_laborCo', r.laborCo)}</td><td>勞退公司提繳率</td><td>${inp('rt_pensionCo', r.pensionCo)}</td></tr>
-    <tr><td>職災費率（待確認，預設 0）</td><td>${inp('rt_occ', r.occ)}</td><td></td><td></td></tr>
-    <tr><td>病假扣薪比例</td><td>${inp('lv_sick', l.sick)}</td><td>生理假扣薪比例（待確認）</td><td>${inp('lv_physio', l.physio)}</td></tr>
-    <tr><td>事假扣薪比例</td><td>${inp('lv_personal', l.personal)}</td><td>特休扣薪比例</td><td>${inp('lv_annual', l.annual)}</td></tr>
-    <tr><td>其他假別扣薪比例</td><td>${inp('lv_other', l.other)}</td><td></td><td></td></tr></tbody></table>`;
-  const t = RULE_DATA.text || {};
-  const ta = (id, v) => `<textarea id="${id}" rows="2" style="width:100%"${dis}>${esc(v || '')}</textarea>`;
-  document.getElementById('ruleTexts').innerHTML = TEXT_KEYS.map(([k, lab]) => `<div class="frow"><div class="fl">${lab}</div><div>${ta('tx_' + k, t[k])}</div></div>`).join('') +
-    '<h3 style="margin-top:12px">各職等補充說明</h3>' + GRADES.map(g => `<div class="frow"><div class="fl">${g}</div><div>${ta('tg_' + g, (t.grades || {})[g])}</div></div>`).join('');
+  const dis = canEditRules() ? '' : ' disabled';
+  const L = RULE_DATA.leave;
+  const fixed = [['sick', '病假扣薪比例'], ['physio', '生理假扣薪比例（待確認）'], ['personal', '事假扣薪比例'], ['annual', '特休扣薪比例']];
+  document.getElementById('ruleLeave').innerHTML =
+    '<table><tbody>' + fixed.map(([k, lab]) => `<tr><td>${lab}</td><td><input type="number" step="0.01" min="0" max="1" value="${L[k]}"${dis} oninput="RULE_DATA.leave.${k}=Number(this.value)||0" style="width:120px"></td></tr>`).join('') + '</tbody></table>' +
+    '<h3 style="margin-top:12px">其他假別扣薪比例</h3>' + editList('leave.otherItems');
+  document.getElementById('ruleTexts').innerHTML = TEXT_TITLES.map(([k, lab]) => `<h3 style="margin-top:12px">${lab}</h3>` + editList('text.' + k)).join('');
+  document.getElementById('ruleGrades').innerHTML = editList('grades');
 }
 function saveRules(){
-  const n = id => Number(document.getElementById(id).value);
-  const payload = {
-    rates: { labor: n('rt_labor'), laborEmp: n('rt_laborEmp'), laborCo: n('rt_laborCo'), pensionCo: n('rt_pensionCo'), occ: n('rt_occ') },
-    leave: { sick: n('lv_sick'), physio: n('lv_physio'), personal: n('lv_personal'), annual: n('lv_annual'), other: n('lv_other') },
-    text: { grades: {} }
-  };
-  TEXT_KEYS.forEach(([k]) => { payload.text[k] = document.getElementById('tx_' + k).value; });
-  GRADES.forEach(g => { const v = document.getElementById('tg_' + g).value; if (v) payload.text.grades[g] = v; });
-  ensureSecond(() => act('payRuleSave', { json: JSON.stringify(payload) }).then(r => { if (r !== undefined) loadRules(); }));
+  if (!canEditRules()) { alert('只有人事與發起人可以修改薪資規則'); return; }
+  ensureSecond(() => act('payRuleSave', { json: JSON.stringify(RULE_DATA) }).then(r => { if (r !== undefined) loadRules(); }));
 }
+function loadCostView(){
+  const y = document.getElementById('costYear').value.trim();
+  if (!/^\d{3}$/.test(y)) { alert('請填三碼民國年度'); return; }
+  ensureSecond(() => srv('payBrkCostView', { year: y }).then(renderCostView).catch(e => alert(e.message)));
+}
+function renderCostView(r){
+  const m = n => Number(n || 0).toLocaleString();
+  const pc = v => (Number(v) * 100).toFixed(2) + '%';
+  const rt = r.rates;
+  const tb = (heads, rows) => `<div style="overflow:auto"><table><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(x => `<tr>${x.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  document.getElementById('costBox').innerHTML =
+    `<h3>${esc(r.year)} 年費率</h3>` +
+    tb(['項目', '比率'], [['勞保費率', pc(rt.labor)], ['員工負擔比率', pc(rt.laborEmp)], ['公司負擔比率', pc(rt.laborCo)], ['勞退公司提繳率', pc(rt.pensionCo)], ['職災費率', pc(rt.occ)]]) +
+    '<h3 style="margin-top:14px">勞保級距</h3>' + tb(['級', '投保金額', '員工負擔', '公司負擔'], r.labor.map(x => [x.level, m(x.amount), m(x.emp), m(x.co)])) +
+    '<h3 style="margin-top:14px">健保級距（眷口為本人加 N 眷的總額）</h3>' + tb(['級', '投保金額', '本人', '本人+1眷', '本人+2眷', '本人+3眷', '公司負擔', '政府補助'], r.health.map(x => [x.level, m(x.amount), m(x.self), m(x.d1), m(x.d2), m(x.d3), m(x.co), m(x.sub)])) +
+    '<h3 style="margin-top:14px">勞退級距</h3>' + tb(['級', '提繳工資', '公司提繳'], r.pension.map(x => [x.level, m(x.amount), m(x.co)])) +
+    '<h3 style="margin-top:14px">職災級距</h3>' + tb(['級', '投保金額', '公司負擔'], r.occ.map(x => [x.level, m(x.amount), m(x.co)]));
+}
+
 // ---------- 二次密碼：需要時先解鎖，再執行原本的動作 ----------
 function ensureSecond(cb){
   if (D.secOk) { cb(); return; }
@@ -1057,12 +1100,13 @@ function secUnlock(){
 
 // ---------- 勞健保級距：Excel 範本、解析、預覽、整批匯入 ----------
 const BRK_SHEETS = {
+  '費率': ['項目', '數值'],
   '勞保': ['級別', '投保金額'],
   '勞退': ['級別', '投保金額'],
   '職災': ['級別', '投保金額'],
   '健保': ['級別', '投保金額', '本人', '本人+1眷', '本人+2眷', '本人+3眷', '投保單位負擔', '政府補助']
 };
-const BRK_ORDER = ['勞保', '勞退', '職災', '健保'];
+const BRK_ORDER = ['費率', '勞保', '勞退', '職災', '健保'];
 let BRK_PENDING = null;
 function downloadBrkTemplate(){
   const year = document.getElementById('bYear').value.trim();
@@ -1074,7 +1118,12 @@ function downloadBrkTemplate(){
       ['金額請填整數，不含千分位符號；級別與金額須遞增。'],
       ['請勿更改工作表名稱與標題列。']
     ]), '說明');
-    BRK_ORDER.forEach(t => X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([BRK_SHEETS[t]]), t));
+    BRK_ORDER.forEach(t => {
+      const rows = t === '費率'
+        ? [BRK_SHEETS[t], ['勞保費率', ''], ['員工負擔比率', ''], ['公司負擔比率', ''], ['勞退公司提繳率', ''], ['職災費率', '']]
+        : [BRK_SHEETS[t]];
+      X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(rows), t);
+    });
     X.writeFile(wb, '勞健保級距_' + year + '.xlsx');
   }).catch(e => alert(e.message));
 }
@@ -1102,6 +1151,22 @@ function parseBrkWorkbook(X, wb, year){
     const ws = wb.Sheets[t];
     if (!ws) { errors.push({ sheet: t, row: 0, msg: '缺少工作表' }); return; }
     const rows = X.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
+    if (t === '費率') {
+      const map = { '勞保費率': 'labor', '員工負擔比率': 'laborEmp', '公司負擔比率': 'laborCo', '勞退公司提繳率': 'pensionCo', '職災費率': 'occ' };
+      const got = {};
+      rows.slice(1).forEach((c, ix) => {
+        const name = String(c[0]).trim();
+        if (!name) return;
+        const key = map[name];
+        if (!key) { errors.push({ sheet: t, row: ix + 2, msg: '未知項目「' + name + '」' }); return; }
+        const v = numCell(c[1]);
+        if (v === null || isNaN(v) || v < 0 || v > 1) errors.push({ sheet: t, row: ix + 2, msg: name + ' 須為 0 到 1 的小數' });
+        else got[key] = v;
+      });
+      Object.keys(map).forEach(name => { if (got[map[name]] === undefined) errors.push({ sheet: t, row: 0, msg: '缺少「' + name + '」' }); });
+      tables[t] = got; info[t] = got;
+      return;
+    }
     const head = (rows[0] || []).map(x => String(x).trim());
     const idx = {};
     let missing = false;
@@ -1167,6 +1232,7 @@ function renderBrkPreview(errors, warnings, overwrite){
   const box = document.getElementById('brkPreview');
   const info = BRK_PENDING ? BRK_PENDING.info : {};
   const summary = BRK_ORDER.map(t => {
+    if (t === '費率') { const r = info[t]; return `<tr><td>費率</td><td colspan="4">${r ? Object.keys(r).map(k => k + ' ' + (r[k] * 100).toFixed(2) + '%').join('、') : '沒有資料'}</td></tr>`; }
     const l = info[t] || [];
     if (!l.length) return `<tr><td>${t}</td><td colspan="4" class="sub">沒有資料</td></tr>`;
     const first = l.slice(0, 3).map(x => x.level + ':' + x.amount).join('、');
@@ -1204,7 +1270,7 @@ function loadBrkStatus(){
 }
 
 // ---------- 薪資月作業 ----------
-let PM = { period: '', list: [], empNo: '', status: '', adds: [], deds: [] };
+let PM = { period: '', list: [], empNo: '', status: '', adds: [], deds: [], leaveOther: [] };
 const OTK = ['w12', 'w34', 'r12', 'r38', 'r912', 'h18', 'h910'];
 function loadPayroll(){
   if (!isHR()) return;
@@ -1213,6 +1279,7 @@ function loadPayroll(){
     document.getElementById('pmPeriod').value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
   }
   fillSel('setEmp', rosterItems(), '選擇員工');
+  srv('payRulesGet', {}).then(r => { PAY_RULE_NAMES = (r.leave.otherItems || []).map(x => x.name).filter(Boolean); renderPmOther(); }).catch(() => {});
   loadPayMonth();
   loadPaySlipStatus();
   loadBrkStatus();
@@ -1239,7 +1306,9 @@ function pmSelect(idE){
     document.getElementById('pmTitle').textContent = PM.period + '　' + PM.empNo + '　' + nameOf(PM.empNo) + '（' + PM.status + '）';
     setNum('pmDays', x.days); setNum('pmLate', x.lateMin); setNum('pmSpecial', x.special);
     setNum('pmTax', x.incomeTax); setNum('pmWelfare', x.welfare);
-    ['physio', 'sick', 'personal', 'annual', 'other'].forEach(k => setNum('pmL_' + k, (x.leave || {})[k]));
+    ['physio', 'sick', 'personal', 'annual'].forEach(k => setNum('pmL_' + k, (x.leave || {})[k]));
+    PM.leaveOther = (x.leaveOther || []).map(o => ({ name: o.name, hours: o.hours }));
+    renderPmOther();
     OTK.forEach(k => { setNum('pmO_' + k, (x.otSys || {})[k]); setNum('pmR_' + k, (x.otRef || {})[k]); });
     PM.adds = (x.add || []).slice(); PM.deds = (x.deduct || []).slice();
     renderPmRows();
@@ -1255,6 +1324,13 @@ function renderPmRows(){
   document.getElementById('pmAddList').innerHTML = draw(PM.adds, 'adds');
   document.getElementById('pmDedList').innerHTML = draw(PM.deds, 'deds');
 }
+function renderPmOther(){
+  const dl = document.getElementById('pmOtherNames');
+  if (dl) dl.innerHTML = (PAY_RULE_NAMES || []).map(n => `<option value="${esc(n)}"></option>`).join('');
+  document.getElementById('pmOtherList').innerHTML = PM.leaveOther.map((x, i) => `<div class="ptrow"><div style="display:flex;gap:8px"><input list="pmOtherNames" value="${esc(x.name)}" placeholder="假別名稱（需與規則一致）" oninput="PM.leaveOther[${i}].name=this.value" style="width:200px"><input type="number" min="0" step="0.5" value="${esc(x.hours)}" placeholder="時數" oninput="PM.leaveOther[${i}].hours=Number(this.value)||0" style="width:120px"></div><button class="x" onclick="PM.leaveOther.splice(${i},1);renderPmOther()">×</button></div>`).join('') || '<div class="sub">無</div>';
+}
+function pmOtherAdd(){ PM.leaveOther.push({ name: '', hours: 0 }); renderPmOther(); }
+let PAY_RULE_NAMES = [];
 function pmRowAdd(kind){
   (kind === 'add' ? PM.adds : PM.deds).push({ name: '', amount: 0 });
   renderPmRows();
@@ -1262,7 +1338,8 @@ function pmRowAdd(kind){
 function collectPm(){
   const n = id => Number(document.getElementById(id).value) || 0;
   const obj = { days: n('pmDays'), lateMin: n('pmLate'), special: n('pmSpecial'), incomeTax: n('pmTax'), welfare: n('pmWelfare'),
-    leave: { physio: n('pmL_physio'), sick: n('pmL_sick'), personal: n('pmL_personal'), annual: n('pmL_annual'), other: n('pmL_other') },
+    leave: { physio: n('pmL_physio'), sick: n('pmL_sick'), personal: n('pmL_personal'), annual: n('pmL_annual') },
+    leaveOther: PM.leaveOther.filter(x => x.name && Number(x.hours) > 0),
     otSys: {}, otRef: {},
     add: PM.adds.filter(x => x.name || x.amount), deduct: PM.deds.filter(x => x.name || x.amount) };
   OTK.forEach(k => { obj.otSys[k] = n('pmO_' + k); obj.otRef[k] = n('pmR_' + k); });
