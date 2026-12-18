@@ -152,8 +152,21 @@
   @media print {
     @page { size:A4; margin:10mm; }
     * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
-    body > *:not(#cardPrint):not(#signPrint) { display:none !important; }
-    #cardPrint, #signPrint { display:none !important; }
+    body > *:not(#cardPrint):not(#signPrint):not(#payPrint) { display:none !important; }
+    #cardPrint, #signPrint, #payPrint { display:none !important; }
+    body.print-pay #payPrint { display:block !important; color:#1E2D45; font-size:12px; line-height:1.6; }
+    #payPrint .pp-page { page-break-after:always; padding:4mm 2mm; }
+    #payPrint .pp-page:last-child { page-break-after:auto; }
+    #payPrint .pp-h { font-size:17px; font-weight:700; }
+    #payPrint .pp-s { color:#555; margin-bottom:6px; }
+    #payPrint .pp-sec { font-weight:700; margin-top:10px; }
+    #payPrint table { width:100%; border-collapse:collapse; margin-top:4px; }
+    #payPrint td { padding:3px 2px; border-bottom:1px solid #ddd; }
+    #payPrint td.r { text-align:right; }
+    #payPrint tr.tot td { font-weight:700; border-top:2px solid #1E2D45; }
+    #payPrint .pp-n { color:#555; font-size:11px; margin-top:6px; }
+    #payPrint .pp-sign { height:70px; margin-top:6px; border:1px dashed #aaa; }
+    #payPrint .pp-f { margin-top:14px; font-size:10px; color:#777; border-top:1px solid #ccc; padding-top:4px; }
     body.print-card #cardPrint { display:block !important; color:var(--ink); font-size:10.5px; line-height:1.5; }
     body.print-sign #signPrint { display:block !important; color:#1E2D45; font-size:11px; line-height:1.55; }
     #signPrint .sg-head { display:flex; justify-content:space-between; align-items:flex-start; border-bottom:2px solid var(--navBg); padding-bottom:8px; margin-bottom:10px; }
@@ -313,9 +326,11 @@
     <button data-tab="onb" data-ico="users">員工管理</button>
     <button data-tab="event" data-ico="clock">在職事件</button>
     <button data-tab="off" data-ico="logout">離職交接</button>
-    <div class="navGroup">薪資與紀錄</div>
-    <button data-tab="comp" data-ico="dollar">薪酬管理</button>
-    <button data-tab="payroll" id="navPayroll" data-ico="calendar" style="display:none">薪資月作業</button>
+    <div class="navGroup">薪資作業（依順序）</div>
+    <button data-tab="rules" id="navRules" data-ico="chart" style="display:none">① 薪資規則與級距</button>
+    <button data-tab="comp" data-ico="dollar">② 薪酬管理</button>
+    <button data-tab="payroll" id="navPayroll" data-ico="calendar" style="display:none">③ 薪資月作業</button>
+    <div class="navGroup">紀錄</div>
     <button data-tab="audit" data-ico="file">操作紀錄</button>
     <div class="navGroup">即將推出</div>
     <span class="navSoon" data-ico="building">部門組織</span>
@@ -324,7 +339,6 @@
     <span class="navSoon" data-ico="chart">報表中心</span>
     <div class="navGroup">管理</div>
     <button data-tab="tpl" id="navTpl" data-ico="file" style="display:none">表單模板</button>
-    <button data-tab="rules" id="navRules" data-ico="chart" style="display:none">薪資規則</button>
     <button data-tab="settings" id="navSettings" data-ico="gear" style="display:none">系統設定</button>
   </nav>
 </aside>
@@ -655,9 +669,9 @@
     <div class="frow"><div class="fl">福利金（元）</div><div><input type="number" id="pmWelfare" min="0" value="0" style="width:160px"></div></div>
     <div style="margin-top:12px" class="ecActs">
       <button class="act ghost" onclick="pmPreview()">試算預覽</button>
-      <button class="act" onclick="pmSave()">儲存草案</button>
-      <button class="act teal" onclick="pmFinal()">定稿</button>
-      <button class="act ghost" onclick="pmReopen()">撤回定稿</button>
+      <button class="act" data-can="pay_edit" onclick="pmSave()">儲存草案</button>
+      <button class="act teal" data-can="pay_edit" onclick="pmFinal()">定稿</button>
+      <button class="act ghost" data-can="pay_edit" onclick="pmReopen()">撤回定稿</button>
     </div>
     <div id="pmPreview" style="margin-top:14px"></div>
   </div>
@@ -671,13 +685,22 @@
     <div class="frow"><div class="fl">勞退自提率（%）</div><div><input type="number" id="setVol" min="0" max="6" step="1" value="0" style="width:120px"></div></div>
     <div class="frow"><div class="fl">勞保投保薪資</div><div><input type="number" id="setInsL" min="0" step="1" value="0" style="width:160px"></div></div>
     <div class="frow"><div class="fl">健保投保薪資</div><div><input type="number" id="setInsH" min="0" step="1" value="0" style="width:160px"></div></div>
-    <div class="ecFoot"><button class="act teal" onclick="saveEmpSet()">儲存設定</button></div>
+    <div class="ecFoot"><button class="act teal" data-can="pay_edit" onclick="saveEmpSet()">儲存設定</button></div>
   </div>
   <div class="card">
     <h2>薪資單寄送</h2>
     <div class="sub">只寄出已定稿的員工，信件內含回簽連結（14 天有效）。</div>
-    <div class="ecActs"><button class="act" onclick="mailPayslips()">寄送本月已定稿薪資單</button></div>
+    <div class="ecActs"><button class="act" data-can="pay_send" onclick="mailPayslips()">寄送本月已定稿薪資單</button></div>
     <div id="slipStatus" style="margin-top:12px"></div>
+  </div>
+  <div class="card" id="exportCard">
+    <h2>薪資單匯出</h2>
+    <div class="sub">只能匯出已定稿的月份，每次匯出都需重新輸入二次密碼，並寫入操作紀錄。檔案不含身分證與 Email，銀行帳號只顯示末 4 碼。PDF 以瀏覽器列印另存（目的地選「另存為 PDF」），每人一頁。</div>
+    <div class="ecActs">
+      <button class="act" data-can="pay_export" onclick="pmExport('xlsx')">匯出本月 Excel（總表）</button>
+      <button class="act" data-can="pay_export" onclick="pmExport('pdf')">匯出本月 PDF（每人一頁）</button>
+    </div>
+    <div class="sub" style="margin-top:8px">單人匯出：在上方名單中，已定稿員工的列尾有「匯出 PDF」。</div>
   </div>
 </section>
 
@@ -1022,7 +1045,7 @@ const TEXT_FIELDS = [{ k: 'name', label: '津貼名稱', w: 200 }, { k: 'amount'
 const GRADE_FIELDS = [{ k: 'grade', label: '職等', w: 120 }, { k: 'base', label: '底薪', type: 'number', w: 120 }, { k: 'cap', label: '天花板', type: 'number', w: 120 }, { k: 'note', label: '說明', w: 300 }];
 const FIELD_MAP = { 'leave.otherItems': OTHER_FIELDS, 'text.job': TEXT_FIELDS, 'text.mgmt': TEXT_FIELDS, 'text.project': TEXT_FIELDS, 'text.transition': TEXT_FIELDS, 'text.special': TEXT_FIELDS, 'grades': GRADE_FIELDS };
 const TEXT_TITLES = [['job', '職務津貼'], ['mgmt', '管理津貼'], ['project', '專案津貼'], ['transition', '過度撥補（※恩惠性給予）'], ['special', '特殊津貼']];
-const canEditRules = () => ['人事', '發起人'].includes(D.role);
+const canEditRules = () => !!(D.can && D.can.pay_rule_edit);
 function getPath(p){ return p.split('.').reduce((o, k) => o[k], RULE_DATA); }
 function loadRules(){
   if (!isHR()) return;
@@ -1058,7 +1081,7 @@ function renderRules(){
   document.getElementById('ruleGrades').innerHTML = editList('grades');
 }
 function saveRules(){
-  if (!canEditRules()) { alert('只有人事與發起人可以修改薪資規則'); return; }
+  if (!canEditRules()) { alert('沒有修改薪資規則的權限'); return; }
   ensureSecond(() => act('payRuleSave', { json: JSON.stringify(RULE_DATA) }).then(r => { if (r !== undefined) loadRules(); }));
 }
 function loadCostView(){
@@ -1291,8 +1314,19 @@ function loadBrkStatus(){
 // ---------- 薪資月作業 ----------
 let PM = { period: '', list: [], empNo: '', status: '', adds: [], deds: [], leaveOther: [] };
 const OTK = ['w12', 'w34', 'r12', 'r38', 'r912', 'h18', 'h910'];
+function applyCan(){
+  document.querySelectorAll('[data-can]').forEach(b => {
+    const ok = !!(D.can && D.can[b.dataset.can]);
+    b.disabled = !ok;
+    b.title = ok ? '' : '您的角色沒有此權限';
+    b.style.opacity = ok ? '' : '.45';
+  });
+  const ex = document.getElementById('exportCard');
+  if (ex) ex.style.display = (D.can && D.can.pay_export) ? '' : 'none';
+}
 function loadPayroll(){
   if (!isHR()) return;
+  applyCan();
   if (!document.getElementById('pmPeriod').value) {
     const d = todayTW();
     document.getElementById('pmPeriod').value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
@@ -1313,8 +1347,8 @@ function loadPayMonth(){
 }
 function renderPayList(){
   const m = n => n == null ? '—' : Number(n).toLocaleString();
-  document.getElementById('pmList').innerHTML = '<table><thead><tr><th>員工編號</th><th>員工姓名</th><th>狀態</th><th>核定薪資</th><th>公司總支出</th></tr></thead><tbody>' +
-    PM.list.map(r => `<tr style="cursor:pointer" onclick="pmSelect('${ja(r.empNo)}')"><td>${esc(r.empNo)}</td><td>${esc(r.name)}</td><td><span class="pill ${r.status === '定稿' ? 'ok' : r.status === '草案' ? 'warn' : ''}">${esc(r.status)}</span></td><td>${m(r.net)}</td><td>${m(r.companyTotal)}</td></tr>`).join('') + '</tbody></table>';
+  document.getElementById('pmList').innerHTML = '<table><thead><tr><th>員工編號</th><th>員工姓名</th><th>狀態</th><th>核定薪資</th><th>公司總支出</th><th></th></tr></thead><tbody>' +
+    PM.list.map(r => `<tr style="cursor:pointer" onclick="pmSelect('${ja(r.empNo)}')"><td>${esc(r.empNo)}</td><td>${esc(r.name)}</td><td><span class="pill ${r.status === '定稿' ? 'ok' : r.status === '草案' ? 'warn' : ''}">${esc(r.status)}</span></td><td>${m(r.net)}</td><td>${m(r.companyTotal)}</td><td>${r.status === '定稿' && D.can && D.can.pay_export ? `<button class="linkbtn" onclick="event.stopPropagation();pmExport('pdf','${ja(r.empNo)}')">匯出 PDF</button>` : ''}</td></tr>`).join('') + '</tbody></table>';
 }
 function setNum(id, v){ document.getElementById(id).value = v == null ? 0 : v; }
 function pmSelect(idE){
@@ -1445,6 +1479,79 @@ function loadPaySlipStatus(){
       : '<div class="sub">本月尚未寄出薪資單</div>';
   }).catch(() => {});
 }
+// ---------- 薪資單匯出 ----------
+function pmExport(fmt, empNoE){
+  if (!(D.can && D.can.pay_export)) { alert('您的角色沒有匯出薪資單的權限'); return; }
+  const period = PM.period || document.getElementById('pmPeriod').value;
+  if (!period) { alert('請先選擇月份'); return; }
+  if (!PM.list.some(r => r.status === '定稿')) { alert('本月沒有已定稿的薪資單'); return; }
+  const one = empNoE ? dj(empNoE) : '';
+  const what = (one ? one + ' ' + nameOf(one) : '本月全部已定稿員工') + '／' + (fmt === 'xlsx' ? 'Excel 總表' : 'PDF');
+  openModal(`<div class="cardHead"><div><h2>匯出薪資單</h2><div class="sub">${esc(period)}　${esc(what)}</div></div></div>
+    <div class="frow"><div class="fl">二次密碼</div><div><input type="password" id="exPw" autocomplete="off" style="width:220px"></div></div>
+    <div class="sub">匯出會記錄操作人、期間、人數與資料雜湊。檔案內含全員薪資，請妥善保管、勿轉寄。</div>
+    <div class="ecFoot"><button class="act teal" onclick="pmExportGo('${fmt}','${ja(one)}')">確認匯出</button><button class="act ghost" onclick="closeModal()">取消</button></div>`);
+  setTimeout(() => { const e = document.getElementById('exPw'); if (e) e.focus(); }, 50);
+}
+async function pmExportGo(fmt, empNoE){
+  const pw = document.getElementById('exPw').value;
+  if (!pw) { alert('請輸入二次密碼'); return; }
+  const period = PM.period || document.getElementById('pmPeriod').value;
+  const one = empNoE ? dj(empNoE) : '';
+  try {
+    const r = await srv('payExportData', { period, empNos: one ? [one] : [], pw, fmt });
+    closeModal();
+    if (fmt === 'xlsx') await exportSlipXlsx(r, one); else exportSlipPdf(r);
+    if (r.skipped && r.skipped.length) alert('以下未匯出：\n' + r.skipped.join('\n'));
+    toast('已匯出 ' + r.rows.length + ' 人');
+  } catch (e) { alert(e.message); }
+}
+function slipRocLabel(p){ return (Number(p.slice(0, 4)) - 1911) + ' 年 ' + Number(p.slice(5, 7)) + ' 月'; }
+function xlsSafe(v){ return typeof v === 'string' && /^[=+\-@]/.test(v) ? "'" + v : v; }
+async function exportSlipXlsx(r, one){
+  const X = await loadXLSX();
+  const head = ['員工編號','姓名','部門','職稱','薪資種類','本薪','職務津貼','管理津貼','專案津貼','過度撥補','特殊津貼','加班費','其他加項','應領合計','遲到早退扣款','請假扣薪','勞保自付','健保自付','健保眷屬自付','勞退自提','代扣所得稅','福利金','其他減項','實發金額','銀行帳號(末4碼)','回簽狀態','回簽時間'];
+  const body = r.rows.map(x => { const c = x.calc;
+    return [c.empNo, c.name, c.dept, c.title, c.payType, c.base, c.job, c.mgmt, c.project, c.transition, c.special, c.otPay, c.addSum,
+      c.total + c.otPay + c.addSum, c.late, c.leaveDed, c.labor.emp, c.health.self, c.health.depAmt, c.pension.self, c.incomeTax, c.welfare, c.deductSum, c.net,
+      c.bankAcct, x.slip.status, x.slip.signedAt].map(xlsSafe); });
+  const sum = ['合計', '', '', '', ''];
+  for (let i = 5; i <= 23; i++) sum.push(body.reduce((s, row) => s + (Number(row[i]) || 0), 0));
+  const ws = X.utils.aoa_to_sheet([head].concat(body, [sum]));
+  ws['!cols'] = head.map((h, i) => ({ wch: i < 5 ? 12 : 11 }));
+  const info = X.utils.aoa_to_sheet([['期間', r.period], ['人數', r.rows.length], ['匯出人', r.exportedBy], ['匯出時間', r.exportedAt], ['資料SHA-256', r.hash], ['備註', '本檔含全員薪資，請妥善保管。不含身分證與 Email，銀行帳號僅末 4 碼。']]);
+  const wb = X.utils.book_new();
+  X.utils.book_append_sheet(wb, ws, '薪資總表'); X.utils.book_append_sheet(wb, info, '匯出資訊');
+  X.writeFile(wb, '薪資單_' + r.period + (one ? '_' + one : '_全員') + '.xlsx');
+}
+function slipPageHtml(x, r){
+  const c = x.calc, m = n => Number(n || 0).toLocaleString();
+  const row = (k, v, cls) => `<tr class="${cls || ''}"><td>${k}</td><td class="r">${v}</td></tr>`;
+  const add = (c.add || []).map(a => row('其他加項：' + esc(a.name), m(a.amount))).join('');
+  const ded = (c.deduct || []).map(a => row('其他減項：' + esc(a.name), '−' + m(a.amount))).join('');
+  const signed = x.slip.status === '已回簽';
+  return `<div class="pp-page">
+    <div class="pp-h">${esc(c.company)}　${esc(slipRocLabel(r.period))}薪資單</div>
+    <div class="pp-s">${esc(c.empNo)}　${esc(c.name)}　${esc(c.dept)}　${esc(c.title)}</div>
+    <div class="pp-sec">應領</div>
+    <table>${row('本薪' + (c.payType === '日薪' ? '（日薪 × 出勤）' : ''), m(c.base))}${row('職務津貼', m(c.job))}${row('管理津貼', m(c.mgmt))}${row('專案津貼', m(c.project))}${row('過度撥補', m(c.transition))}${row('特殊津貼', m(c.special))}${row('加班費（系統申請）', m(c.otPay))}${add}</table>
+    <div class="pp-sec">應扣</div>
+    <table>${row('遲到早退扣款', '−' + m(c.late))}${row('請假扣薪', '−' + m(c.leaveDed))}${row('勞保自付額', '−' + m(c.labor.emp))}${row('健保自付額', '−' + m(c.health.self))}${row('健保眷屬自付額（' + c.health.dep + ' 眷）', '−' + m(c.health.depAmt))}${row('勞退金自提（' + c.pension.vol + '%）', '−' + m(c.pension.self))}${row('代扣所得稅', '−' + m(c.incomeTax))}${row('福利金', '−' + m(c.welfare))}${ded}</table>
+    <table><tr class="tot"><td>實發金額</td><td class="r">${m(c.net)}</td></tr></table>
+    <div class="pp-n">銀行帳號：${esc(c.bankAcct || '—')}</div>
+    <div class="pp-sec">回簽狀態：${esc(x.slip.status)}${signed ? '（' + esc(x.slip.signedAt) + '）' : ''}</div>
+    ${x.slip.signPng ? `<img class="pp-sign" src="${x.slip.signPng}" alt="">` : (signed && !r.signIncluded ? '<div class="pp-n">人數較多，簽名圖未附（可單人匯出）。</div>' : '')}
+    <div class="pp-f">匯出人：${esc(r.exportedBy)}　匯出時間：${esc(new Date(r.exportedAt).toLocaleString('zh-TW'))}　資料雜湊：${esc(r.hash.slice(0, 12))}　機密文件，請勿轉寄</div>
+  </div>`;
+}
+function exportSlipPdf(r){
+  let box = document.getElementById('payPrint');
+  if (!box) { box = document.createElement('div'); box.id = 'payPrint'; document.body.appendChild(box); }
+  box.innerHTML = r.rows.map(x => slipPageHtml(x, r)).join('');
+  document.body.classList.add('print-pay');
+  setTimeout(() => window.print(), 100);
+}
+
 function mailPayslips(){
   const period = PM.period || document.getElementById('pmPeriod').value;
   if (!period) { alert('請先選擇月份'); return; }
@@ -2679,7 +2786,7 @@ function resetTplOpts(){
 // ---------- 物品簽收單（人事、專案經理） ----------
 let SIGN = null;
 function printPrep(cls){ document.body.classList.add(cls); window.print(); }
-window.addEventListener('afterprint', () => document.body.classList.remove('print-card', 'print-sign'));
+window.addEventListener('afterprint', () => { document.body.classList.remove('print-card', 'print-sign', 'print-pay'); const pp = document.getElementById('payPrint'); if (pp) pp.innerHTML = ''; });
 function openSign(idE){
   srv('signGet', { id: dj(idE) }).then(s => { SIGN = s; renderSign(); showOnbPane('pSign'); }).catch(e => alert(e.message));
 }
