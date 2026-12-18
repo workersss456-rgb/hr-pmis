@@ -590,11 +590,11 @@
   </div>
   <div class="card">
     <h2>勞健保級距匯入</h2>
-    <div class="sub">每行一級。勞保、職災、勞退：「級,投保金額」。健保：「級,投保金額,本人,+1眷,+2眷,+3眷,投保單位,政府補助」。匯入會取代同年度同表的舊資料，並檢查金額遞增。</div>
-    <div class="frow"><div class="fl">民國年</div><div><input id="bYear" value="115" style="width:80px"></div></div>
-    <div class="frow"><div class="fl">表別</div><div><select id="bTable" onchange="brkTemplate()"><option>勞保</option><option>健保</option><option>勞退</option><option>職災</option></select></div></div>
-    <div class="frow"><div class="fl">級距資料</div><div><textarea id="bRows" rows="8" style="width:100%" placeholder="29500,29500"></textarea></div></div>
-    <div style="margin-top:8px"><button class="act" onclick="brkImport()">匯入</button></div>
+    <div class="sub">請先下載範本，填入後上傳 .xlsx。系統會先整批檢查，全部通過才會寫入；有任何錯誤則整批不動。</div>
+    <div class="frow"><div class="fl">民國年度</div><div><input id="bYear" value="115" style="width:80px"> <button class="act ghost" onclick="downloadBrkTemplate()">下載範本</button></div></div>
+    <div class="frow"><div class="fl">上傳檔案</div><div><input type="file" id="bFile" accept=".xlsx" onchange="brkPick()"></div></div>
+    <div id="brkPreview" style="margin-top:10px"></div>
+    <div style="margin-top:10px"><button class="act teal" id="brkConfirm" disabled onclick="brkConfirm()">確認匯入</button></div>
     <div id="brkStatus" class="sub" style="margin-top:10px"></div>
   </div>
 </section>
@@ -1011,7 +1011,7 @@ function loadRules(){
 }
 function renderRules(){
   if (!RULE_DATA) return;
-  const dis = D.role === '人事' ? '' : ' disabled';
+  const dis = ['人事', '發起人'].includes(D.role) ? '' : ' disabled';
   const r = RULE_DATA.rates, l = RULE_DATA.leave;
   const inp = (id, v) => `<input type="number" step="0.001" min="0" max="1" id="${id}" value="${v}"${dis} style="width:120px">`;
   document.getElementById('ruleRates').innerHTML = `<table><tbody>
@@ -1027,7 +1027,6 @@ function renderRules(){
     '<h3 style="margin-top:12px">各職等補充說明</h3>' + GRADES.map(g => `<div class="frow"><div class="fl">${g}</div><div>${ta('tg_' + g, (t.grades || {})[g])}</div></div>`).join('');
 }
 function saveRules(){
-  if (D.role !== '人事') { alert('只有人事可以修改薪資規則'); return; }
   const n = id => Number(document.getElementById(id).value);
   const payload = {
     rates: { labor: n('rt_labor'), laborEmp: n('rt_laborEmp'), laborCo: n('rt_laborCo'), pensionCo: n('rt_pensionCo'), occ: n('rt_occ') },
@@ -1036,32 +1035,164 @@ function saveRules(){
   };
   TEXT_KEYS.forEach(([k]) => { payload.text[k] = document.getElementById('tx_' + k).value; });
   GRADES.forEach(g => { const v = document.getElementById('tg_' + g).value; if (v) payload.text.grades[g] = v; });
-  act('payRuleSave', { json: JSON.stringify(payload) }).then(r => { if (r !== undefined) loadRules(); });
+  ensureSecond(() => act('payRuleSave', { json: JSON.stringify(payload) }).then(r => { if (r !== undefined) loadRules(); }));
 }
-function brkTemplate(){
-  const t = document.getElementById('bTable').value;
-  document.getElementById('bRows').placeholder = t === '健保' ? '1,29500,458,916,1374,1832,1428,238' : '1,29500';
+// ---------- 二次密碼：需要時先解鎖，再執行原本的動作 ----------
+function ensureSecond(cb){
+  if (D.secOk) { cb(); return; }
+  openModal(`<h2>需要二次密碼</h2>
+    <div class="sub">此操作需先解鎖二次密碼（解鎖 15 分鐘）。</div>
+    <input type="password" id="secPw" placeholder="二次密碼" style="width:100%;margin-top:10px">
+    <div class="err" id="secErr"></div>
+    <div class="ecFoot"><button class="act ghost" onclick="closeModal()">取消</button><button class="act" onclick="secUnlock()">解鎖</button></div>`);
+  window.__secCb = cb;
 }
-function brkImport(){
-  if (D.role !== '人事') { alert('只有人事可以匯入級距'); return; }
-  const table = document.getElementById('bTable').value, year = document.getElementById('bYear').value.trim();
-  const lines = document.getElementById('bRows').value.split(/\n/).map(x => x.trim()).filter(Boolean);
-  let rows;
-  try {
-    rows = lines.map((ln, i) => {
-      const c = ln.split(/[,\t]/).map(x => x.trim().replace(/,/g, ''));
-      const lv = parseInt(c[0], 10), amt = parseInt(c[1], 10);
-      if (isNaN(lv) || isNaN(amt)) throw new Error('第 ' + (i + 1) + ' 行格式錯誤');
-      const o = { level: lv, amount: amt };
-      if (table === '健保') {
-        if (c.length < 8) throw new Error('健保需 8 欄：級,投保金額,本人,+1眷,+2眷,+3眷,投保單位,政府補助');
-        o.d = { self: +c[2], d1: +c[3], d2: +c[4], d3: +c[5], co: +c[6], sub: +c[7] };
-      }
-      return o;
+function secUnlock(){
+  const pw = document.getElementById('secPw').value;
+  srv('unlockSecond', { pw }).then(() => {
+    closeModal();
+    refresh().then(() => { const f = window.__secCb; window.__secCb = null; if (f) f(); });
+  }).catch(e => { document.getElementById('secErr').textContent = e.message; });
+}
+
+// ---------- 勞健保級距：Excel 範本、解析、預覽、整批匯入 ----------
+const BRK_SHEETS = {
+  '勞保': ['級別', '投保金額'],
+  '勞退': ['級別', '投保金額'],
+  '職災': ['級別', '投保金額'],
+  '健保': ['級別', '投保金額', '本人', '本人+1眷', '本人+2眷', '本人+3眷', '投保單位負擔', '政府補助']
+};
+const BRK_ORDER = ['勞保', '勞退', '職災', '健保'];
+let BRK_PENDING = null;
+function downloadBrkTemplate(){
+  const year = document.getElementById('bYear').value.trim();
+  loadXLSX().then(X => {
+    const wb = X.utils.book_new();
+    X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([
+      ['民國年度（三碼）', year],
+      ['健保「本人+N眷」為本人加 N 位眷屬的總額（累計），不是單一眷屬金額。'],
+      ['金額請填整數，不含千分位符號；級別與金額須遞增。'],
+      ['請勿更改工作表名稱與標題列。']
+    ]), '說明');
+    BRK_ORDER.forEach(t => X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([BRK_SHEETS[t]]), t));
+    X.writeFile(wb, '勞健保級距_' + year + '.xlsx');
+  }).catch(e => alert(e.message));
+}
+function numCell(v){
+  if (v === null || v === undefined || v === '') return null;
+  if (typeof v === 'number') return v;
+  const s = String(v).replace(/[,\s]/g, '');
+  if (s === '') return null;
+  return /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : NaN;
+}
+async function sha256Hex(buf){
+  const d = await crypto.subtle.digest('SHA-256', buf);
+  return Array.from(new Uint8Array(d)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+function parseBrkWorkbook(X, wb, year){
+  const errors = [], tables = {}, info = {};
+  const note = wb.Sheets['說明'];
+  if (!note) errors.push({ sheet: '說明', row: 0, msg: '缺少「說明」工作表' });
+  else {
+    const fileYear = String(numCell(note['B1'] ? note['B1'].v : '') || '').trim();
+    if (!fileYear) errors.push({ sheet: '說明', row: 1, msg: 'B1 未填民國年度' });
+    else if (fileYear !== String(year)) errors.push({ sheet: '說明', row: 1, msg: '檔案年度 ' + fileYear + ' 與畫面選的 ' + year + ' 不一致，禁止匯入' });
+  }
+  BRK_ORDER.forEach(t => {
+    const ws = wb.Sheets[t];
+    if (!ws) { errors.push({ sheet: t, row: 0, msg: '缺少工作表' }); return; }
+    const rows = X.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
+    const head = (rows[0] || []).map(x => String(x).trim());
+    const idx = {};
+    let missing = false;
+    BRK_SHEETS[t].forEach(name => {
+      const i = head.indexOf(name);
+      if (i < 0) { errors.push({ sheet: t, row: 1, msg: '缺少欄位「' + name + '」' }); missing = true; }
+      idx[name] = i;
     });
-  } catch (e) { alert(e.message); return; }
-  srv('payBrkImport', { year, table, rows: JSON.stringify(rows) })
-    .then(n => { toast('已匯入 ' + n + ' 級'); loadBrkStatus(); }).catch(e => alert(e.message));
+    if (missing) return;
+    const list = [];
+    for (let r = 1; r < rows.length; r++) {
+      const cells = rows[r];
+      const used = BRK_SHEETS[t].some(name => String(cells[idx[name]]).trim() !== '');
+      if (!used) continue;
+      const rowNo = r + 1;
+      const lv = numCell(cells[idx['級別']]), amt = numCell(cells[idx['投保金額']]);
+      if (lv === null || isNaN(lv) || !Number.isInteger(lv)) { errors.push({ sheet: t, row: rowNo, msg: '級別須為整數' }); continue; }
+      if (amt === null || isNaN(amt)) { errors.push({ sheet: t, row: rowNo, msg: '投保金額不是數字' }); continue; }
+      const o = { level: lv, amount: amt };
+      if (t === '健保') {
+        o.d = {};
+        const keys = { self: '本人', d1: '本人+1眷', d2: '本人+2眷', d3: '本人+3眷', co: '投保單位負擔', sub: '政府補助' };
+        let bad = false;
+        Object.keys(keys).forEach(k => {
+          const v = numCell(cells[idx[keys[k]]]);
+          if (v === null || isNaN(v)) { errors.push({ sheet: t, row: rowNo, msg: keys[k] + ' 不是數字' }); bad = true; }
+          else o.d[k] = v;
+        });
+        if (bad) continue;
+      }
+      list.push(o);
+    }
+    tables[t] = list;
+    info[t] = list;
+  });
+  return { errors, tables, info };
+}
+function brkPick(){
+  const f = document.getElementById('bFile').files[0];
+  BRK_PENDING = null;
+  document.getElementById('brkPreview').innerHTML = '';
+  document.getElementById('brkConfirm').disabled = true;
+  if (!f) return;
+  if (!/\.xlsx$/i.test(f.name)) { alert('只接受 .xlsx 檔案'); document.getElementById('bFile').value = ''; return; }
+  const year = document.getElementById('bYear').value.trim();
+  if (!/^\d{3}$/.test(year)) { alert('請先填寫三碼民國年度'); return; }
+  ensureSecond(() => brkCheck(f, year));
+}
+function brkCheck(f, year){
+  Promise.all([loadXLSX(), f.arrayBuffer()]).then(([X, buf]) => {
+    return sha256Hex(buf).then(sha => {
+      const wb = X.read(buf, { type: 'array' });
+      const p = parseBrkWorkbook(X, wb, year);
+      const clientErrors = p.errors;
+      BRK_PENDING = { year, tables: p.tables, fileName: f.name, sha, info: p.info, clientErrors };
+      if (clientErrors.length) { renderBrkPreview(clientErrors, null, null); return; }
+      return srv('payBrkImportAll', { year, tables: JSON.stringify(p.tables), dryRun: true, fileName: f.name, sha })
+        .then(r => renderBrkPreview(r.errors || [], r.warnings || [], r.overwrite));
+    });
+  }).catch(e => alert(e.message));
+}
+function renderBrkPreview(errors, warnings, overwrite){
+  const box = document.getElementById('brkPreview');
+  const info = BRK_PENDING ? BRK_PENDING.info : {};
+  const summary = BRK_ORDER.map(t => {
+    const l = info[t] || [];
+    if (!l.length) return `<tr><td>${t}</td><td colspan="4" class="sub">沒有資料</td></tr>`;
+    const first = l.slice(0, 3).map(x => x.level + ':' + x.amount).join('、');
+    const last = l.slice(-3).map(x => x.level + ':' + x.amount).join('、');
+    return `<tr><td>${t}</td><td>${l.length} 級</td><td>${Number(l[0].amount).toLocaleString()} ~ ${Number(l[l.length - 1].amount).toLocaleString()}</td><td>${esc(first)}</td><td>${esc(last)}</td></tr>`;
+  }).join('');
+  const errs = errors.length ? `<div class="err" style="margin-top:8px">共 ${errors.length} 項錯誤，整批不會匯入：<ul>${errors.slice(0, 30).map(e => `<li>${esc(e.sheet)}　第 ${e.row} 列　${esc(e.msg)}</li>`).join('')}</ul></div>` : '';
+  const warn = (warnings && warnings.length) ? `<div class="sub" style="margin-top:8px">※ 與前一年度差異提醒：${warnings.map(esc).join('；')}</div>` : '';
+  const ow = overwrite ? '<div class="sub" style="margin-top:8px">※ 此年度已有資料：匯入後舊資料會標為「作廢」，保留可追溯。</div>' : '';
+  box.innerHTML = `<table><thead><tr><th>工作表</th><th>筆數</th><th>金額範圍</th><th>前三列</th><th>後三列</th></tr></thead><tbody>${summary}</tbody></table>${errs}${warn}${ow}`;
+  document.getElementById('brkConfirm').disabled = !(BRK_PENDING && !errors.length && BRK_PENDING.clientErrors.length === 0);
+}
+function brkConfirm(){
+  if (!BRK_PENDING) return;
+  const p = BRK_PENDING;
+  ensureSecond(() => {
+    srv('payBrkImportAll', { year: p.year, tables: JSON.stringify(p.tables), dryRun: false, fileName: p.fileName, sha: p.sha })
+      .then(r => {
+        toast('已整批匯入 ' + Object.keys(r.counts).map(k => k + ' ' + r.counts[k]).join('，'));
+        BRK_PENDING = null;
+        document.getElementById('bFile').value = '';
+        document.getElementById('brkPreview').innerHTML = '';
+        document.getElementById('brkConfirm').disabled = true;
+        loadBrkStatus();
+      }).catch(e => alert(e.message));
+  });
 }
 function loadBrkStatus(){
   srv('payBrkYears', {}).then(y => {
@@ -1515,7 +1646,7 @@ function loadXLSX(){
   if (window.XLSX) return Promise.resolve(window.XLSX);
   if (!XLSX_PROMISE) XLSX_PROMISE = new Promise((res, rej) => {
     const s = document.createElement('script');
-    s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+    s.src = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
     s.onload = () => res(window.XLSX);
     s.onerror = () => { XLSX_PROMISE = null; rej(new Error('無法載入 Excel 套件，請檢查網路後再試')); };
     document.head.appendChild(s);
