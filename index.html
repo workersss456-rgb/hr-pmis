@@ -437,7 +437,7 @@
       </div>
       <div class="card" id="impCard" style="display:none">
         <h2>批量匯入（Excel）</h2>
-        <div class="sub">先下載範本、填好後上傳。<br>管制資料（身分證、出生年月日、戶籍與通訊地址、電話、血型、緊急聯絡人）不在範本內，由人事於員工資料卡填寫。</div>
+        <div class="sub">先下載範本、填好後上傳。<br>人事下載的範本含完整基本資料（含身分證、地址、電話、薪資帳戶），用完請刪除檔案；其他角色的範本不含管制資料。</div>
         <button class="act ghost" onclick="downloadOnbTemplate()">下載 Excel 範本</button>
         <input type="file" id="impFile" accept=".xlsx" onchange="pickImport(this)">
         <div class="sub" id="impMsg"></div>
@@ -446,6 +446,7 @@
     <div class="card" id="impPreviewCard" style="display:none">
       <h2>匯入預覽</h2>
       <div id="impPreview"></div>
+      <label class="sub" id="impFillBox" style="display:none;margin-top:10px"><input type="checkbox" id="impFill" checked style="width:auto"> 已在系統內的員工：只補空白欄位，不覆蓋既有內容（取消勾選則遇到既有員工即停止匯入）</label>
       <button class="act" id="impGo" disabled onclick="runImport()" style="margin-top:10px">確認匯入</button>
     </div>
     <div class="card">
@@ -1985,7 +1986,7 @@ function loadXLSX(){
 // 欄位與選項一律由後端 CFG.CARD 產生（D.cardDef）；後端未更新時給出明確提示而不是讓程式崩潰
 let IMP_FIELDS = [];
 function flatCard(def){ const out = []; (def || []).forEach(s => s.rows.forEach(r => r.forEach(x => out.push(x)))); return out; }
-function importable(){ return flatCard(D.cardDef).filter(x => x.t !== 'ro' && !x.s && !x.custom); }
+function importable(){ return flatCard(D.cardDef).filter(x => x.t !== 'ro' && !x.custom && (!x.s || isPersonnel())); }
 function optsReady(){ return !!(D.cardDef && D.cardDef.length); }
 // 範本由後端即時產生（欄位與選項與後台一致），含資料驗證與下拉選單
 function downloadOnbTemplate(){
@@ -2000,7 +2001,12 @@ function downloadOnbTemplate(){
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }).catch(e => alert(e.message));
 }
-function cellText(v){
+function cellText(v, f){
+  // 日期儲存格讀到的是 Excel 序號，直接換算成日期，不經時區
+  if (typeof v === 'number' && f && f.t === 'date') {
+    const p = window.XLSX.SSF.parse_date_code(v);
+    return p ? `${p.y}-${String(p.m).padStart(2,'0')}-${String(p.d).padStart(2,'0')}` : String(v);
+  }
   if (v instanceof Date) return `${v.getFullYear()}-${String(v.getMonth()+1).padStart(2,'0')}-${String(v.getDate()).padStart(2,'0')}`;
   return String(v == null ? '' : v).trim();
 }
@@ -2017,11 +2023,13 @@ function validateRow(d){
   IMP_FIELDS.forEach(f => {
     const v = d[f.k] || '';
     if (!v) return;
-    if (v.length > 200) e.push(f.l + '太長');
+    if (v.length > (f.t === 'area' ? 2000 : 200)) e.push(f.l + '太長');
     if (f.opts && !f.opts.includes(v)) e.push(f.l + '選項不正確');
     if (f.t === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(v)) e.push(f.l + '須為 YYYY-MM-DD');
     if (f.t === 'num' && !/^\d{1,2}$/.test(v)) e.push(f.l + '須為數字');
     if (f.t === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) e.push('Email 格式錯誤');
+    if (f.t === 'phone' && !/^[0-9+\-#()\s]{6,20}$/.test(v)) e.push(f.l + '格式不正確');
+    if (f.t === 'idno' && !/^[A-Za-z0-9]{6,20}$/.test(v)) e.push(f.l + '格式不正確');
   });
   return e;
 }
@@ -2032,6 +2040,7 @@ function parseImport(aoa){
   const col = {};
   IMP_FIELDS.forEach(f => {
     const i = head.indexOf(f.l);
+    if (i < 0 && f.s) return;   // 舊版範本沒有管制欄位，仍可匯入
     if (i < 0) throw new Error('缺少欄位「' + f.l + '」，請使用本系統下載的範本');
     col[f.k] = i;
   });
@@ -2041,8 +2050,14 @@ function parseImport(aoa){
   if (rows.length > 200) throw new Error('單次最多匯入 200 筆，目前 ' + rows.length + ' 筆');
   const out = rows.map(x => {
     const d = {};
-    IMP_FIELDS.forEach(f => { d[f.k] = cellText(x.raw[col[f.k]]); });
-    return { line: x.line, data: d, errs: validateRow(d), miss: missingOf(d) };
+    const errs = [];
+    IMP_FIELDS.forEach(f => {
+      const raw = col[f.k] === undefined ? '' : x.raw[col[f.k]];
+      d[f.k] = cellText(raw, f);
+      // 電話、代碼、帳號若被 Excel 存成數字，開頭的 0 或末幾碼可能已遺失，不可直接匯入
+      if (f.s && f.t !== 'date' && typeof raw === 'number') errs.push(f.l + '須為文字格式（數字格式會遺失開頭的 0）');
+    });
+    return { line: x.line, data: d, errs: errs.concat(validateRow(d)), miss: missingOf(d) };
   });
   // 本檔內重複（Email、姓名加到職日）
   const seenE = new Map(), seenK = new Map();
@@ -2062,14 +2077,16 @@ async function pickImport(input){
   if (!f) { msg.textContent = ''; return; }
   try {
     const X = await loadXLSX();
-    const wb = X.read(await f.arrayBuffer(), { type:'array', cellDates:true });
+    const wb = X.read(await f.arrayBuffer(), { type:'array', cellDates:false });
     const ws = wb.Sheets[wb.SheetNames[0]];
     const aoa = X.utils.sheet_to_json(ws, { header:1, raw:true, defval:'' });
     IMP_ROWS = parseImport(aoa);
     const bad = IMP_ROWS.filter(r => r.errs.length).length;
     const pend = IMP_ROWS.filter(r => !r.errs.length && r.miss.length).length;
     msg.textContent = `讀取 ${IMP_ROWS.length} 筆，${bad} 筆有格式錯誤需修正，${pend} 筆待補必填資料（可匯入後再補）。` +
-      (bad ? '請修正格式錯誤後重新上傳。' : '可以按「確認匯入」。');
+      (bad ? '請修正格式錯誤後重新上傳。' : '可以按「確認匯入」。') +
+      (!isPersonnel() && flatCard(D.cardDef).some(x => x.s && !x.custom && (aoa[0] || []).map(h => String(h).trim()).includes(x.l))
+        ? '注意：檔案含管制欄位，只有人事可以匯入，本次會略過這些欄位。' : '');
   } catch(e){ msg.textContent = e.message; }
   renderImport();
 }
@@ -2079,21 +2096,32 @@ function renderImport(){
   document.getElementById('impPreviewCard').style.display = IMP_ROWS.length ? '' : 'none';
   if (!IMP_ROWS.length){ box.textContent = ''; go.disabled = true; return; }
   go.disabled = IMP_ROWS.some(r => r.errs.length);
+  document.getElementById('impFillBox').style.display = isHR() ? 'block' : 'none';
   box.innerHTML = '<table><thead><tr><th>列</th><th>姓名</th><th>所屬公司</th><th>Email</th><th>結果</th></tr></thead><tbody>' +
     IMP_ROWS.map(r => `<tr><td>${r.line}</td><td>${esc(r.data.name)}</td><td>${esc(r.data.company)}</td><td>${esc(r.data.email)}</td>
       <td>${r.errs.length ? `<span class="pill bad">${esc(r.errs.join('；'))}</span>` : (r.miss.length ? `<span class="pill warn">待補：${esc(r.miss.join('、'))}</span>` : '<span class="pill ok">可匯入</span>')}</td></tr>`).join('') +
     '</tbody></table>';
 }
-function runImport(){
-  const rows = IMP_ROWS.map(r => r.data);
-  act('onboardImport', { rows: rows }).then(n => {
-    if (!n) return;
-    IMP_ROWS = []; renderImport();
-    document.getElementById('impFile').value = '';
-    document.getElementById('impMsg').textContent = '';
-    toast('已匯入 ' + n + ' 筆，狀態為待確認');
-    refreshAll();
-  });
+// 先試算（不寫入）讓使用者確認新增與補齊的筆數，再正式匯入
+async function runImport(){
+  const args = { rows: IMP_ROWS.map(r => r.data), fillBlank: isHR() && document.getElementById('impFill').checked };
+  const btn = document.getElementById('impGo');
+  let p;
+  setBusy(btn, true);
+  try { p = await srv('onboardImport', Object.assign({ dryRun: true }, args)); }
+  catch (e) { alert(e.message); return; }
+  finally { setBusy(btn, false); }
+  const cf = p.conflicts || [];
+  const msg = `新增 ${p.added} 人，補齊既有 ${p.filled} 人，沒有變動 ${p.same} 人。\n匯入後仍有待補必填欄位：${p.pending} 人。` +
+    (cf.length ? `\n\n以下內容與系統不同，會保留系統原有內容：\n` + cf.slice(0, 15).map(c => `${c.name}：${c.fields.map(shortL).join('、')}`).join('\n') + (cf.length > 15 ? `\n…另有 ${cf.length - 15} 人` : '') : '') +
+    '\n\n確定匯入？';
+  if (!confirm(msg)) return;
+  const r = await act('onboardImport', args);
+  if (!r) return;
+  IMP_ROWS = []; renderImport();
+  document.getElementById('impFile').value = '';
+  document.getElementById('impMsg').textContent = '';
+  toast(`已新增 ${r.added} 人、補齊 ${r.filled} 人`);
 }
 function refreshAll(){ return srv('dashboard', {}).then(d => { D = d; renderAll(); }); }
 
