@@ -438,9 +438,10 @@
       <div class="card" id="impCard" style="display:none">
         <h2>批量匯入（Excel）</h2>
         <div class="sub">先下載範本、填好後上傳。<br>人事下載的範本含完整基本資料（含身分證、地址、電話、薪資帳戶），用完請刪除檔案；其他角色的範本不含管制資料。</div>
+        <div class="sub" id="impRole" style="color:#B42318"></div>
         <button class="act ghost" onclick="downloadOnbTemplate()">下載 Excel 範本</button>
         <input type="file" id="impFile" accept=".xlsx" onchange="pickImport(this)">
-        <div class="sub" id="impMsg"></div>
+        <div class="sub" id="impMsg" style="white-space:pre-line"></div>
       </div>
     </div>
     <div class="card" id="impPreviewCard" style="display:none">
@@ -913,6 +914,7 @@ function renderAll() {
   IMP_FIELDS = importable();
   renderHome(); renderOnb(); renderEvents(); renderOff(); renderAudit(); renderSettings();
   renderRegister();
+  document.getElementById('impRole').textContent = D.impSens ? '' : '目前角色不能匯入個資欄位；含個資的檔案請用人事帳號上傳。';
   document.getElementById('impCard').style.display = ['人事','專案經理','發起人'].includes(D.role) ? '' : 'none';
   renderPending();
   loadMetrics();
@@ -1986,8 +1988,8 @@ function loadXLSX(){
 // 欄位與選項一律由後端 CFG.CARD 產生（D.cardDef）；後端未更新時給出明確提示而不是讓程式崩潰
 let IMP_FIELDS = [];
 function flatCard(def){ const out = []; (def || []).forEach(s => s.rows.forEach(r => r.forEach(x => out.push(x)))); return out; }
-function importable(){ return flatCard(D.cardDef).filter(x => x.t !== 'ro' && !x.custom && (!x.s || isPersonnel())); }
-function optsReady(){ return !!(D.cardDef && D.cardDef.length); }
+function importable(){ return (D.impFields || []).filter(x => !x.s || D.impSens); }
+function optsReady(){ return !!(D.impFields && D.impFields.length); }
 // 範本由後端即時產生（欄位與選項與後台一致），含資料驗證與下拉選單
 function downloadOnbTemplate(){
   srv('onboardTemplate', {}).then(r => {
@@ -2040,13 +2042,23 @@ function parseImport(aoa){
   const col = {};
   IMP_FIELDS.forEach(f => {
     const i = head.indexOf(f.l);
-    if (i < 0 && f.s) return;   // 舊版範本沒有管制欄位，仍可匯入
+    if (i < 0 && (f.s || f.imp || f.custom)) return;   // 舊版範本沒有這些欄位，仍可匯入
     if (i < 0) throw new Error('缺少欄位「' + f.l + '」，請使用本系統下載的範本');
     col[f.k] = i;
   });
   const rows = aoa.slice(1)
     .map((row, i) => ({ line: i + 2, raw: row }))
     .filter(x => x.raw.some(v => String(v).trim() !== ''));
+  // 不允許「只匯入一部分」：檔案有資料、但無權限或系統沒有的欄位，一律先停下來說明
+  const filled = i => rows.some(x => String(x.raw[i] == null ? '' : x.raw[i]).trim() !== '');
+  const sensL = (D.impFields || []).filter(f => f.s).map(f => f.l);
+  if (!D.impSens) {
+    const hit = head.filter((h, i) => sensL.includes(h) && filled(i));
+    if (hit.length) throw new Error(`尚未匯入。檔案含個資欄位（${hit.map(shortL).join('、')}），只有「人事」角色可以匯入；目前登入的是 ${D.email}（${D.role}）。請改用人事帳號登入後，上傳同一個檔案。`);
+  }
+  const known = (D.impFields || []).map(f => f.l);
+  const unk = head.map((h, i) => (h && !known.includes(h) && filled(i)) ? h : (!h && filled(i) ? '（第 ' + (i + 1) + ' 欄沒有標題）' : '')).filter(Boolean);
+  if (unk.length) throw new Error('尚未匯入。系統沒有這些欄位：' + unk.join('、') + '。請先到「表單模板」新增同名的自訂欄位，或從檔案刪除這些欄。');
   if (rows.length > 200) throw new Error('單次最多匯入 200 筆，目前 ' + rows.length + ' 筆');
   const out = rows.map(x => {
     const d = {};
@@ -2059,9 +2071,13 @@ function parseImport(aoa){
     });
     return { line: x.line, data: d, errs: errs.concat(validateRow(d)), miss: missingOf(d) };
   });
-  // 本檔內重複（Email、姓名加到職日）
-  const seenE = new Map(), seenK = new Map();
+  // 本檔內重複（員工編號、Email、姓名加到職日）
+  const seenE = new Map(), seenK = new Map(), seenN = new Map();
   out.forEach(r => {
+    const no = String(r.data.empNo || '').toUpperCase();
+    if (no && !/^[A-Z]{2,4}-?\d{3}-?\d{1,4}$/.test(no)) r.errs.push('員工編號格式不正確');
+    if (no && seenN.has(no)) r.errs.push('員工編號與第 ' + seenN.get(no) + ' 列重複');
+    else if (no) seenN.set(no, r.line);
     const e = r.data.email.toLowerCase(), k = r.data.name + '|' + r.data.hire;
     if (e && seenE.has(e)) { r.errs.push('Email 與第 ' + seenE.get(e) + ' 列重複'); }
     else if (e) seenE.set(e, r.line);
@@ -2084,9 +2100,7 @@ async function pickImport(input){
     const bad = IMP_ROWS.filter(r => r.errs.length).length;
     const pend = IMP_ROWS.filter(r => !r.errs.length && r.miss.length).length;
     msg.textContent = `讀取 ${IMP_ROWS.length} 筆，${bad} 筆有格式錯誤需修正，${pend} 筆待補必填資料（可匯入後再補）。` +
-      (bad ? '請修正格式錯誤後重新上傳。' : '可以按「確認匯入」。') +
-      (!isPersonnel() && flatCard(D.cardDef).some(x => x.s && !x.custom && (aoa[0] || []).map(h => String(h).trim()).includes(x.l))
-        ? '注意：檔案含管制欄位，只有人事可以匯入，本次會略過這些欄位。' : '');
+      (bad ? '請修正格式錯誤後重新上傳。' : '可以按「確認匯入」。');
   } catch(e){ msg.textContent = e.message; }
   renderImport();
 }
@@ -2097,8 +2111,8 @@ function renderImport(){
   if (!IMP_ROWS.length){ box.textContent = ''; go.disabled = true; return; }
   go.disabled = IMP_ROWS.some(r => r.errs.length);
   document.getElementById('impFillBox').style.display = isHR() ? 'block' : 'none';
-  box.innerHTML = '<table><thead><tr><th>列</th><th>姓名</th><th>所屬公司</th><th>Email</th><th>結果</th></tr></thead><tbody>' +
-    IMP_ROWS.map(r => `<tr><td>${r.line}</td><td>${esc(r.data.name)}</td><td>${esc(r.data.company)}</td><td>${esc(r.data.email)}</td>
+  box.innerHTML = '<table><thead><tr><th>列</th><th>員工編號</th><th>姓名</th><th>所屬公司</th><th>Email</th><th>結果</th></tr></thead><tbody>' +
+    IMP_ROWS.map(r => `<tr><td>${r.line}</td><td>${esc(r.data.empNo || '—')}</td><td>${esc(r.data.name)}</td><td>${esc(r.data.company)}</td><td>${esc(r.data.email)}</td>
       <td>${r.errs.length ? `<span class="pill bad">${esc(r.errs.join('；'))}</span>` : (r.miss.length ? `<span class="pill warn">待補：${esc(r.miss.join('、'))}</span>` : '<span class="pill ok">可匯入</span>')}</td></tr>`).join('') +
     '</tbody></table>';
 }
@@ -2112,7 +2126,7 @@ async function runImport(){
   catch (e) { alert(e.message); return; }
   finally { setBusy(btn, false); }
   const cf = p.conflicts || [];
-  const msg = `新增 ${p.added} 人，補齊既有 ${p.filled} 人，沒有變動 ${p.same} 人。\n匯入後仍有待補必填欄位：${p.pending} 人。` +
+  const msg = `新增 ${p.added} 人，補齊既有 ${p.filled} 人，沒有變動 ${p.same} 人。\n共寫入 ${p.cells} 欄，其中個資 ${p.sensCells} 欄；沿用原編號完成配號 ${p.numbered} 人；帶入領用資產 ${p.assets} 項。\n匯入後仍有待補必填欄位：${p.pending} 人。` +
     (cf.length ? `\n\n以下內容與系統不同，會保留系統原有內容：\n` + cf.slice(0, 15).map(c => `${c.name}：${c.fields.map(shortL).join('、')}`).join('\n') + (cf.length > 15 ? `\n…另有 ${cf.length - 15} 人` : '') : '') +
     '\n\n確定匯入？';
   if (!confirm(msg)) return;
@@ -2120,8 +2134,7 @@ async function runImport(){
   if (!r) return;
   IMP_ROWS = []; renderImport();
   document.getElementById('impFile').value = '';
-  document.getElementById('impMsg').textContent = '';
-  toast(`已新增 ${r.added} 人、補齊 ${r.filled} 人`);
+  document.getElementById('impMsg').textContent = `匯入完成：新增 ${r.added} 人、補齊 ${r.filled} 人，寫入 ${r.cells} 欄（個資 ${r.sensCells} 欄），完成配號 ${r.numbered} 人，領用資產 ${r.assets} 項。`;
 }
 function refreshAll(){ return srv('dashboard', {}).then(d => { D = d; renderAll(); }); }
 
@@ -2240,10 +2253,10 @@ function renderCard(){
       <div class="epTitle">員工資料</div>
       <div class="ecActs">
         ${isPersonnel() ? `<button class="act teal" onclick="toggleEditAll()">${ico('edit')}編輯資料</button>` : ''}
-        <button class="act ghost" ${ok ? '' : 'disabled'} onclick="printCard()">${ico('printer')}列印資料</button>
+        <button class="act ghost" onclick="printCard()">${ico('printer')}列印資料</button>
       </div>
     </div>
-    ${ok ? '' : `<div class="anomBanner">還有 ${miss.size} 項資料待補，補齊後才能列印或匯出。</div>`}
+    ${ok ? '' : `<div class="anomBanner">還有 ${miss.size} 項資料待補。仍可列印或匯出，空白處會標示「待補」。</div>`}
     <div class="hero">
       <div class="photoBox">${CARD.photo ? `<img src="${CARD.photo}" alt="${esc(name)}">` : DEFAULT_AVATAR}
         ${isPersonnel() ? `<button class="camBtn" title="上傳或更換照片" onclick="pickPhoto()">${ico('camera')}</button>` : ''}
@@ -2264,8 +2277,8 @@ function renderCard(){
       <span class="grow"></span>
       <button class="act ghost" onclick="openLogs()">查看異動紀錄</button>
       <button class="act ghost" onclick="openSign('${ja(CARD.id)}')">物品簽收單</button>
-      ${isPersonnel() ? `<button class="act ghost" ${ok ? '' : 'disabled'} onclick="exportCardXlsx()">匯出 Excel</button>` : ''}
-      <button class="act" ${ok ? '' : 'disabled'} onclick="printCard()">${ico('printer')}列印員工資料</button>
+      ${isPersonnel() ? `<button class="act ghost" onclick="exportCardXlsx()">匯出 Excel</button>` : ''}
+      <button class="act" onclick="printCard()">${ico('printer')}列印員工資料</button>
       <button class="act ghost" onclick="closeCard()">回到主頁</button>
     </div>`;
   box.innerHTML = html;
@@ -2516,8 +2529,14 @@ function openLogs(){
 }
 // 列印：沿用系統配色與版面（深藍標題列、照片與人員摘要、雙欄卡片），A4 單頁優先
 // 列印：第 1 頁為基本資料；入職文件、薪資與異動、獎懲與在職事件、離職紀錄各自一頁（無資料也列印）
+// 資料未完整仍可列印、匯出：先列出待補欄位讓使用者確認，輸出內容會標示「待補」
+function missLabels(){ return flatCard(CARD.sections).filter(x => CARD.missing.includes(x.k)).map(x => shortL(x.l)); }
+function okIncomplete(what){
+  const m = missLabels();
+  return !m.length || confirm(`此員工還有 ${m.length} 項資料待補：\n${m.join('、')}\n\n${what}內容會標示「待補」。仍要${what}？`);
+}
 async function printCard(){
-  if (!CARD || CARD.missing.length) return;
+  if (!CARD || !okIncomplete('列印')) return;
   collectDom();
   const id = CARD.id;
   const [docs, hist] = await Promise.all([
@@ -2530,7 +2549,7 @@ async function printCard(){
   const f = CARD.fields, h = CARD.hist;
   const photo = CARD.photo ? `<img src="${CARD.photo}" alt="">` : DEFAULT_AVATAR;
   const kvRows = sec => flatCard([sec]).filter(applies).filter(x => x.t !== 'area').map(x => {
-    let v = CARD.fields[x.k] || '—';
+    let v = CARD.fields[x.k] || (CARD.missing.includes(x.k) ? '待補' : '—');
     if (x.k === 'updatedAt') v = fmtTime(CARD.fields[x.k]);
     return `<div class="k">${esc(shortL(x.l))}</div><div class="v">${esc(v)}</div>`;
   }).join('');
@@ -2538,7 +2557,7 @@ async function printCard(){
     const lines = String(CARD.fields[x.k] || '').split('\n').map(s => s.trim()).filter(Boolean);
     return `<div class="sub2">${esc(shortL(x.l))}</div>` + (lines.length
       ? lines.map(l => `<div class="item">${esc(l).replace('｜', ' · ')}</div>`).join('')
-      : '<div class="v">—</div>');
+      : `<div class="v">${CARD.missing.includes(x.k) ? '待補' : '—'}</div>`);
   }).join('');
   const cards = CARD.sections.map((sec, i) =>
     `<div class="pr-card"><div class="ct">${esc(SEC_NAMES[i])}</div><div class="kv">${kvRows(sec)}</div>${areaRows(sec)}</div>`
@@ -2575,7 +2594,7 @@ async function printCard(){
   const sheets = [
     { t: '員工基本資料', body: `
       <div class="pr-band"><div><div class="t">員工資料</div><div class="s">${esc(f.company || '')}</div></div>
-        <div class="s">列印日期 ${new Date().toLocaleDateString('zh-TW')}</div></div>
+        <div class="s">列印日期 ${new Date().toLocaleDateString('zh-TW')}${CARD.missing.length ? `｜資料未完整，待補 ${CARD.missing.length} 項` : ''}</div></div>
       <div class="pr-hero">
         <div class="pr-photo">${photo}</div>
         <div class="pr-info">
@@ -2644,13 +2663,15 @@ function fieldCtl(x, val){
 }
 
 async function exportCardXlsx(){
-  if (!CARD || CARD.missing.length) return;
+  if (!CARD || !okIncomplete('匯出')) return;
   try {
     const X = await loadXLSX();
     const aoa = [['欄位', '內容']];
+    const lack = missLabels();
+    if (lack.length) aoa.push(['資料狀態', `未完整，待補 ${lack.length} 項：${lack.join('、')}`]);
     CARD.sections.forEach(sec => {
       aoa.push([sec.t, '']);
-      flatCard([sec]).forEach(x => aoa.push([x.l, CARD.fields[x.k] || '']));
+      flatCard([sec]).forEach(x => aoa.push([x.l, CARD.fields[x.k] || (CARD.missing.includes(x.k) ? '待補' : '')]));
     });
     const wb = X.utils.book_new();
     const ws = X.utils.aoa_to_sheet(aoa);
