@@ -515,7 +515,7 @@
   <div id="compPanel" style="display:none">
     <div class="card">
       <h2>薪酬管理</h2>
-      <div class="sub">全員薪資版本（現行有效）。點選員工可看津貼細項與發放收回規則。本頁只讀，調整請到「薪資規則」或簽回新版本。</div>
+      <div class="sub">全員薪資版本（現行有效）。點選員工可看津貼細項與發放收回規則。要設定或調整薪資，請點選員工後按「新增薪資版本」。</div>
       <div class="frow"><div class="fl">搜尋</div><div><input id="cSearch" placeholder="員工編號、姓名、部門" oninput="renderCompList()" style="width:260px"></div></div>
       <div id="compTable" style="overflow:auto"></div>
     </div>
@@ -1106,8 +1106,42 @@ function openCompDetail(idE){
       ${blockList('管理津貼', d.mgmt, t.mgmt)}
       <div style="margin-top:14px"><b>專案津貼</b>　${m(d.project)}<table style="margin-top:6px"><thead><tr><th>專案</th><th>金額</th><th>停發條件</th></tr></thead><tbody>${pj}</tbody></table>${ruleTable(t.project)}</div>
       ${blockList('過度撥補（※恩惠性給予，不計入平均工資）', d.transition, t.transition)}
-      <div class="ecFoot"><button class="act ghost" onclick="closeModal()">關閉</button></div>`);
+      <div class="ecFoot"><button class="act ghost" onclick="closeModal()">關閉</button>${D.can && D.can.comp_sign ? `<button class="act" onclick="openCompForm('${ja(d.empNo)}')">新增薪資版本</button>` : ''}</div>`);
   }).catch(e => alert(e.message));
+}
+// 新增薪資版本：帶入目前金額；沒有現行版本時帶入依職等試算的建議值
+async function openCompForm(idE){
+  const empNo = dj(idE);
+  let d, g;
+  try { [d, g] = await Promise.all([srv('payCompDetail', { empNo }), srv('compSuggest', { empNo })]); }
+  catch (e) { alert(e.message); return; }
+  const v = d.hasComp ? d : (g.ok ? g : {});
+  const row = (id, lab, val, type) => `<div class="frow"><div class="fl">${lab}</div><div><input id="${id}" type="${type || 'number'}" min="0" value="${esc(val == null ? '' : val)}" style="width:180px"></div></div>`;
+  const hint = d.hasComp ? '已帶入目前版本的金額，請修改有變動的項目。'
+    : g.ok ? `已依職等設定試算（年資 ${g.years} 年），請核對後調整。${(g.warn || []).join('；')}` : '沒有帶入建議金額：' + g.msg;
+  openModal(`<h2>新增薪資版本</h2><div class="sub">${esc(d.empNo)}　${esc(d.name)}　職等 ${esc(d.grade || '—')}</div><div class="sub">${esc(hint)}</div>
+    ${row('cvBase', '本薪（元）', v.base)}${row('cvJob', '職務津貼（元）', v.job || 0)}${row('cvMgmt', '管理津貼（元）', v.mgmt || 0)}${row('cvTrans', '過度撥補（元）', d.transition || 0)}
+    <div class="frow"><div class="fl">專案津貼</div><div><textarea id="cvProj" rows="3" style="width:100%" placeholder="每行一筆：名稱｜金額｜停發條件">${esc((d.projects || []).map(p => [p.name, p.amount, p.stop].join('｜')).join('\n'))}</textarea></div></div>
+    ${row('cvEff', '生效日', new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10), 'date')}
+    <div class="frow"><div class="fl">已簽名文件</div><div><input id="cvFile" type="file" accept=".pdf,.jpg,.jpeg,.png"><div class="fh">員工簽名後的薪資核定文件，PDF、JPG 或 PNG，10MB 以內</div></div></div>
+    <div class="sub">儲存後立即成為現行版本（生效日只作記錄，不會自動延後切換），原版本改為「已取代」並保留紀錄。</div><div class="err" id="cvErr"></div>
+    <div class="ecFoot"><button class="act ghost" onclick="closeModal()">取消</button><button class="act" id="cvGo" onclick="saveComp('${ja(empNo)}')">儲存</button></div>`);
+}
+async function saveComp(idE){
+  const val = id => document.getElementById(id).value.trim(), err = document.getElementById('cvErr'), btn = document.getElementById('cvGo');
+  err.textContent = '';
+  const f = document.getElementById('cvFile').files[0];
+  if (!f) { err.textContent = '請選擇已簽名的文件'; return; }
+  if (f.size > 10 * 1024 * 1024) { err.textContent = '檔案超過 10MB'; return; }
+  const projects = val('cvProj').split('\n').map(s => s.trim()).filter(Boolean).map(l => { const p = l.split(/[｜|]/).map(s => s.trim()); return { name: p[0], amount: Number(p[1]), stop: p[2] || '' }; });
+  if (projects.some(p => !p.name || !Number.isInteger(p.amount) || p.amount < 0)) { err.textContent = '專案津貼格式應為：名稱｜金額｜停發條件，金額填整數'; return; }
+  setBusy(btn, true);
+  try {
+    const b64 = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = () => rej(new Error('無法讀取檔案')); r.readAsDataURL(f); });
+    await srv('compSave', { empNo: dj(idE), json: JSON.stringify({ base: val('cvBase'), job: val('cvJob'), mgmt: val('cvMgmt'), transition: val('cvTrans'), effective: val('cvEff'), projects }), b64, fileName: f.name });
+    closeModal(); toast('薪資版本已生效');
+    loadComp();
+  } catch (e) { err.textContent = e.message; setBusy(btn, false); }
 }
 
 // ---------- 薪資規則：假別、津貼、職等（列表，可新增）與年度成本檢視 ----------
@@ -2337,7 +2371,7 @@ function extraHtml(){
     h.comp.slice().reverse().map(c => `<tr><td>${esc(c.grade)}</td><td>${Number(c.base || 0).toLocaleString()}</td><td>${Number(c.fixed).toLocaleString()}</td><td>${Number(c.total || 0).toLocaleString()}</td>
       <td><span class="pill ${c.status === '現行有效' ? 'ok' : (c.status.startsWith('草案') ? 'warn' : 'info')}">${esc(c.status)}</span></td><td>${esc(c.signedAt ? fmtTime(c.signedAt) : '—')}</td></tr>`).join('') + '</tbody></table>'
     : '<div class="sub">尚無薪資紀錄</div>';
-  const salaryBtn = h && h.compAllowed ? `<div style="margin-top:10px"><button class="act ghost" onclick="goCompFor('${esc(CARD.fields.empNo || '')}')">前往薪資試算（調薪）</button></div>` : '';
+  const salaryBtn = h && h.compAllowed ? `<div style="margin-top:10px"><button class="act ghost" onclick="goCompFor('${esc(CARD.fields.empNo || '')}')">前往薪酬管理（新增薪資版本）</button></div>` : '';
   let evBody;
   if (!h) evBody = '<div class="sub">載入中…</div>';
   else evBody = h.events.length ? `<table><thead><tr><th>事件日期</th><th>類型</th><th>事實</th><th>狀態</th><th>點數</th></tr></thead><tbody>` +
@@ -2446,8 +2480,9 @@ function unlockCardComp(){
   srv('unlockSecond', { pw }).then(() => loadCardExtra()).catch(e => alert(e.message));
 }
 function goCompFor(empNo){
+  if (!empNo) { alert('請先完成配號，才能設定薪資'); return; }
   goTab('comp');
-  setTimeout(() => { const el = document.getElementById('sEmp'); if (el) el.value = empNo; }, 60);
+  ensureSecond(() => { loadComp(); openCompDetail(ja(empNo)); });
 }
 
 function closeCard(){ CARD = null; EDIT = {}; REVEAL = {}; showOnbPane('pHome'); }
