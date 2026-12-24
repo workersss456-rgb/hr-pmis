@@ -790,6 +790,16 @@
     <button class="act" onclick="saveCompany()">儲存公司設定</button>
   </div>
   <div class="card">
+    <h2>員工編號規則</h2>
+    <div class="sub">自動編號時使用。只影響之後新增的員工，已有的編號不會改變。</div>
+    <div class="frow"><div class="fl">命名規則</div><div><input id="enRule" maxlength="60" style="width:100%;max-width:440px" oninput="previewEmpNo()">
+      <div class="fh">點選可插入：<button type="button" class="linkbtn" onclick="insEmpNo('{公司代碼}')">{公司代碼}</button> <button type="button" class="linkbtn" onclick="insEmpNo('{民國年}')">{民國年}</button> <button type="button" class="linkbtn" onclick="insEmpNo('{西元年}')">{西元年}</button> <button type="button" class="linkbtn" onclick="insEmpNo('{西元年後兩碼}')">{西元年後兩碼}</button> <button type="button" class="linkbtn" onclick="insEmpNo('{月}')">{月}</button> <button type="button" class="linkbtn" onclick="insEmpNo('{流水號}')">{流水號}</button></div></div></div>
+    <div class="frow"><div class="fl">流水號位數</div><div><input id="enDigits" type="number" min="2" max="6" style="width:100px" oninput="previewEmpNo()"></div></div>
+    <div class="frow"><div class="fl">流水號起始號</div><div><input id="enStart" type="number" min="1" style="width:100px" oninput="previewEmpNo()"><div class="fh">已有更大的號碼時，會接著最大號往下編</div></div></div>
+    <div class="frow"><div class="fl">格式範例</div><div><b id="enPreview"></b><div class="fh">以今天到職為例。規則含年份或月份時，換年或換月會重新起算</div></div></div>
+    <button class="act" onclick="saveEmpNoRule()">儲存編號規則</button>
+  </div>
+  <div class="card">
     <h2>權限設定</h2>
     <div class="sub">沒列在這裡、或未啟用的 Gmail 無法查看任何資料。新同仁用註冊連結申請，由你指派角色並啟用。</div>
     <button class="act ghost" onclick="copyRegLink()">產生並複製註冊連結</button>
@@ -1932,6 +1942,9 @@ function renderSettings(){
   document.getElementById('cTax').value = c.taxId || '';
   document.getElementById('cPhone').value = c.phone || '';
   document.getElementById('cSheet').value = c.sheetUrl || '';
+  const en = D.empNoRule || { rule: '', digits: 3, start: 1 };
+  document.getElementById('enRule').value = en.rule; document.getElementById('enDigits').value = en.digits; document.getElementById('enStart').value = en.start;
+  previewEmpNo();
   document.getElementById('cProj').value = c.projectNo || '';
   const saved = /^#[0-9a-fA-F]{6}$/.test(c.brandColor||'') ? c.brandColor : ((D.brand && D.brand.color) || '#111111');
   document.getElementById('brandPick').value = saved;
@@ -1968,6 +1981,23 @@ function pickLogo(input){
     img.src = reader.result;
   };
   reader.readAsDataURL(f);
+}
+// 員工編號規則：代碼插入與即時範例（正式檢查在後端）
+function insEmpNo(t){
+  const el = document.getElementById('enRule'), i = el.selectionStart == null ? el.value.length : el.selectionStart, j = el.selectionEnd == null ? i : el.selectionEnd;
+  el.value = el.value.slice(0, i) + t + el.value.slice(j);
+  el.focus(); el.setSelectionRange(i + t.length, i + t.length);
+  previewEmpNo();
+}
+function previewEmpNo(){
+  const v = id => document.getElementById(id).value.trim();
+  const d = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10), y = d.slice(0, 4);
+  const map = { '公司代碼': Object.keys(D.ceilings || {})[0] || '', '民國年': String(y - 1911), '西元年': y, '西元年後兩碼': y.slice(2), '月': d.slice(5, 7), '流水號': String(v('enStart') || 1).padStart(Math.min(Number(v('enDigits')) || 3, 6), '0') };
+  document.getElementById('enPreview').textContent = v('enRule').replace(/\{([^{}]*)\}/g, (m, k) => map[k] === undefined ? m : map[k]).toUpperCase();
+}
+function saveEmpNoRule(){
+  const v = id => document.getElementById(id).value.trim();
+  act('empNoRuleSave', { rule: v('enRule'), digits: v('enDigits'), start: v('enStart') }).then(r => { if (r) toast('已儲存，今天到職的下一個編號是 ' + r); });
 }
 function saveCompany(){
   const v = id => document.getElementById(id).value.trim();
