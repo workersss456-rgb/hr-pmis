@@ -322,6 +322,11 @@
   .docName { font-weight:500; font-size:14px; }
   .docActs { display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:flex-end; }
   @media (max-width:640px) { .docRow { grid-template-columns:1fr; } .docActs { justify-content:flex-start; } }
+    .onbTable th, .onbTable td { white-space:nowrap; }
+    .onbForm { display:flex; flex-wrap:nowrap; align-items:center; gap:6px; }
+    .onbForm input { margin:0; width:138px; flex:none; }
+    .onbForm input[id^="no-"] { width:142px; }
+    .onbForm .act { margin:0; flex:none; }
 </style>
 </head>
 <body>
@@ -474,15 +479,17 @@
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
         <h2>員工資料明細</h2>
+        <div style="display:flex;align-items:center;gap:8px">
         <button class="act" id="addEmpBtn" onclick="openAddEmp()">＋ 新增員工</button>
         <select id="sortBy" onchange="renderOnb()">
           <option value="seniority">依年資（久→短）</option>
           <option value="grade">依職等（高→低）</option>
           <option value="status">依狀態</option>
         </select>
+        </div>
       </div>
-      <table><thead><tr><th>姓名</th><th>事業體</th><th>到職日</th><th>年資</th><th>職等</th><th>狀態</th><th>正式編號</th><th>操作</th><th>資料卡</th></tr></thead>
-      <tbody id="onbBody"></tbody></table>
+      <div style="overflow-x:auto"><table class="onbTable"><thead><tr><th>姓名</th><th>事業體</th><th>到職日</th><th>年資</th><th>職等</th><th>狀態</th><th>正式編號</th><th>操作</th><th>資料卡</th></tr></thead>
+      <tbody id="onbBody"></tbody></table></div>
     </div>
     <div class="card"><h2>物品簽收單（列印預覽）</h2><div class="sub">勾選後列印 A4 單頁，雙方簽名歸檔。紀錄編號於結案時配發。</div><div id="onbSign"></div></div>
   </div>
@@ -1048,9 +1055,10 @@ function renderTodo(){
 // ---------- A 入職 ----------
 function confirmOnb(idE){
   const id = dj(idE);
-  const co = document.getElementById('co-'+id).value;
+  const row = (D.onboard || []).find(o => String(o.id) === String(id)) || {};
+  const co = row['事業體'] || Object.keys(D.ceilings || {})[0] || '';
   const hd = document.getElementById('hd-'+id).value;
-  if (!co || !hd){ alert('請選事業體與到職日'); return; }
+  if (!hd){ alert('請填到職日'); return; }
   const no = document.getElementById('no-'+id).value.trim();
   act('onboardConfirm', {id, co, hireDate:hd, empNo:no});
 }
@@ -1059,7 +1067,7 @@ function openAddEmp(){
   const cos = Object.keys(D.ceilings || {});
   openModal(`<h2>新增員工</h2><div class="sub">先建立基本資料並完成編號，其他欄位之後在資料卡補上。</div>
     <div class="frow"><div class="fl">姓名</div><div><input id="aeName" maxlength="30" style="width:220px"></div></div>
-    <div class="frow"><div class="fl">所屬公司</div><div><select id="aeCo">${cos.map(c => `<option value="${esc(c)}">${esc(D.ceilings[c].name || c)}</option>`).join('')}</select></div></div>
+    <div class="frow"><div class="fl">所屬公司</div><div><span>${esc(cos.map(c => D.ceilings[c].name || c)[0] || '')}</span></div></div>
     <div class="frow"><div class="fl">到職日</div><div><input id="aeHire" type="date"></div></div>
     <div class="frow"><div class="fl">員工編號</div><div><input id="aeNo" maxlength="20" style="width:220px" placeholder="留空則自動編號"><div class="fh">以英文字母開頭，可用英文、數字與連字號，2 到 20 碼。確認後不能在網頁修改</div></div></div>
     <div class="err" id="aeErr"></div>
@@ -1067,9 +1075,9 @@ function openAddEmp(){
 }
 async function saveAddEmp(){
   const val = id => document.getElementById(id).value.trim(), err = document.getElementById('aeErr'), btn = document.getElementById('aeGo');
-  const name = val('aeName'), co = val('aeCo'), hire = val('aeHire'), empNo = val('aeNo').toUpperCase();
+  const name = val('aeName'), co = Object.keys(D.ceilings || {})[0] || '', hire = val('aeHire'), empNo = val('aeNo').toUpperCase();
   err.textContent = '';
-  if (!name || !co || !hire) { err.textContent = '請填寫姓名、所屬公司與到職日'; return; }
+  if (!name || !co || !hire) { err.textContent = '請填寫姓名與到職日'; return; }
   setBusy(btn, true);
   try {
     const r = await srv('onboardAdd', { name, co, hireDate: hire, empNo });
@@ -2858,10 +2866,9 @@ function renderOnb(){
     const pill = st === '已配號' || st === '已結案' ? 'ok' : 'warn';
     const co = o['事業體'];
     const form = st === '待確認' ? `
-      <select id="co-${esc(o.id)}"><option value="TC">太綺水電 TC</option></select>
-      <input type="date" id="hd-${esc(o.id)}" value="${esc(o['到職日'] || '')}">
-      <input id="no-${esc(o.id)}" maxlength="20" style="width:190px" value="${esc(o['員工編號'] || '')}" placeholder="員工編號（留空自動）">
-      <button class="act" onclick="confirmOnb('${ja(o.id)}')">人事確認</button>` : '';
+      <div class="onbForm"><input type="date" id="hd-${esc(o.id)}" value="${esc(o['到職日'] || '')}" title="到職日">
+      <input id="no-${esc(o.id)}" maxlength="20" value="${esc(o['員工編號'] || '')}" placeholder="編號（留空自動）">
+      <button class="act" onclick="confirmOnb('${ja(o.id)}')">人事確認</button></div>` : '';
     const card = isCardViewer() ? `<button class="act" onclick="loadCard('${ja(o.id)}')">前往資料卡</button>` : '<span class="sub" style="margin:0">—</span>';
     return `<tr><td>${esc(o['姓名'])}</td><td>${co ? esc((D.ceilings[co] || {}).name || co) : '—'}</td><td>${esc(o['到職日'] || '—')}</td>
       <td>${esc(seniorityOf(o['到職日']))}</td><td>${esc(o.grade || '—')}</td>
